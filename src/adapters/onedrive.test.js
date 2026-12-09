@@ -159,77 +159,7 @@ test('permission subject extraction + case-insensitive match across Graph identi
   assert.equal(a._permSubject({ roles: ['read'], link: { scope: 'anonymous' } }), 'link:anonymous');
 });
 
-test('startAuth persists a PKCE verifier (tmp + workspace) and returns the paste-URL flow', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'od-pkce-'));
-  const a = new OneDriveAdapter();
-  try {
-    await a.initialize({ tenant_id: 'T-START', client_id: 'C-START' }, dir);
-    const r = await a.startAuth();
-    assert.equal(r.status, 'awaiting_code');
-    assert.match(r.auth_url, /login\.microsoftonline\.com\/T-START\/oauth2\/v2\.0\/authorize/);
-    assert.match(r.auth_url, /code_challenge_method=S256/);
-    // verifier written to BOTH the sandbox-local tmp (primary) and workspace (fallback)
-    assert.equal(a._pkcePaths().length, 2);
-    const ws = JSON.parse(await readFile(path.join(dir, 'onedrive-pkce.json'), 'utf8'));
-    assert.ok(ws.code_verifier && ws.code_verifier.length > 20, 'workspace verifier persisted');
-    const viaHelper = await a._readVerifier();
-    assert.equal(viaHelper.code_verifier, ws.code_verifier, '_readVerifier round-trips');
-  } finally {
-    await a._clearVerifier(); await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('startAuth REUSES a still-fresh persisted verifier (pkcerestart — re-issued start is harmless)', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'od-pkce-reuse-'));
-  const a = new OneDriveAdapter();
-  try {
-    await a.initialize({ tenant_id: 'T-REUSE', client_id: 'C-REUSE' }, dir);
-    const r1 = await a.startAuth();
-    const ch1 = new URL(r1.auth_url).searchParams.get('code_challenge');
-    const r2 = await a.startAuth(); // accidental second start
-    const ch2 = new URL(r2.auth_url).searchParams.get('code_challenge');
-    assert.equal(ch1, ch2, 'same challenge -> the first code is still valid');
-    assert.match(r2.message, /already in progress|resuming/i);
-  } finally {
-    await a._clearVerifier(); await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('_clearVerifier: a delete the mount refuses still leaves no usable verifier (finding 116)', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'od-pkce-clear-'));
-  const a = new OneDriveAdapter();
-  try {
-    await a.initialize({ tenant_id: 'T-CLR', client_id: 'C-CLR' }, dir);
-    const r1 = await a.startAuth();
-    const ch1 = new URL(r1.auth_url).searchParams.get('code_challenge');
-    a._removeFile = async () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
-    await a._clearVerifier();
-    assert.equal(await a._readVerifier(), null, 'no verifier after a refused delete');
-    const r2 = await a.startAuth();
-    assert.notEqual(new URL(r2.auth_url).searchParams.get('code_challenge'), ch1, 'a new challenge after clearing');
-  } finally {
-    a._removeFile = null; await a._clearVerifier(); await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test('startAuth({fresh:true}) never reuses a fresh verifier (force, finding 116)', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'od-pkce-fresh-'));
-  const a = new OneDriveAdapter();
-  try {
-    await a.initialize({ tenant_id: 'T-FR', client_id: 'C-FR' }, dir);
-    const r1 = await a.startAuth();
-    const r2 = await a.startAuth({ fresh: true });
-    const c1 = new URL(r1.auth_url).searchParams.get('code_challenge');
-    const c2 = new URL(r2.auth_url).searchParams.get('code_challenge');
-    assert.notEqual(c1, c2);
-    assert.doesNotMatch(r2.message, /already in progress|resuming/i);
-    // and the new verifier is what complete would use
-    const v = await a._readVerifier();
-    assert.ok(v.code_verifier && v.created > 0);
-  } finally {
-    await a._clearVerifier(); await rm(dir, { recursive: true, force: true });
-  }
-});
+// The PKCE / sign-in tests (startAuth before 2.9.0) are in onedrive-signin.test.js.
 
 test('resolveIdentity: requires auth, rejects empty ref', async () => {
   const a = makeAdapter();
@@ -278,23 +208,6 @@ test('resolveIdentity: a genuine empty result (200, no match) is INVALID_SUBJECT
   );
 });
 
-test('startAuth requests the User.Read.All directory-read scope (identityperm)', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'od-scope-'));
-  const a = new OneDriveAdapter();
-  try {
-    await a.initialize({ tenant_id: 'T-SCOPE', client_id: 'C-SCOPE' }, dir);
-    const r = await a.startAuth();
-    const scope = new URL(r.auth_url).searchParams.get('scope') || '';
-    assert.match(scope, /\bUser\.Read\.All\b/, 'resolveIdentity needs directory read');
-    assert.match(scope, /\bFiles\.ReadWrite\.All\b/);
-    assert.match(scope, /\bSites\.ReadWrite\.All\b/);
-    assert.match(scope, /\boffline_access\b/);
-  } finally {
-    await a._clearVerifier?.();
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test('_handlePermissionError: generic sharingFailed is classified as unresolvable subject (not transient)', () => {
   const a = makeAdapter();
   const err = { status: 400, body: { error: { message: 'sharingFailed: There was a problem sharing, please try again later.' } } };
@@ -323,17 +236,6 @@ test('resolveSite rejects a non-URL / pathless URL before any network call', asy
   a.tokens = { access_token: 't', expires_at: Date.now() + 3600_000 }; // pass _ensureAuth
   await assert.rejects(() => a.resolveSite('not-a-url'), /invalid site URL/i);
   await assert.rejects(() => a.resolveSite('https://contoso.sharepoint.com/'), /\/sites\/<name>/);
-});
-
-test('completeAuth without a persisted verifier fails clearly', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'od-noverifier-'));
-  try {
-    const a = new OneDriveAdapter();
-    await a.initialize({ tenant_id: 'TENANT', client_id: 'CID' }, dir);
-    await assert.rejects(() => a.completeAuth('some-code'), /PKCE verifier/i);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
 });
 
 // ─── 4.0.1 fix pass: findings 72 (external share), 73 (inherited_from), 63 (bare-id fallback) ──
@@ -504,6 +406,9 @@ test('getPermissions (finding 73): inherited_from populated from inheritedFrom; 
   assert.equal(by.p4.inherited_from, null);
   assert.equal(by.p1.role, 'writer');
   assert.equal(by.p1.subject, 'Members');
+  // 2.9.0 listing version 2: inherited is true or null (Graph omitting inheritedFrom proves nothing)
+  assert.equal(by.p1.inherited, true);
+  assert.equal(by.p4.inherited, null);
   const direct = await a.getPermissions('/shared/new', { includeInherited: false });
   assert.deepEqual(direct.permissions.map((p) => p.permission_id), ['p4']);
 });
@@ -537,10 +442,12 @@ test('bare id anchor (finding 63): 404 on /me/drive -> retried once on configure
   assert.equal(a._isOwnDrive('id:ORGCFG'), false);
   assert.equal(calls.filter((c) => c.url.startsWith('/me/drive/items/ORGCFG')).length, 1, 'one own-drive probe');
   // later ops reuse the pin (no further probes) and address the site drive
+  // (2.9.0: the listing also reads the item's parent, on the same drive)
   const perms = mockGraph(a, (url) => (url === '/sites/S/drives/D/items/ORGCFG/permissions' ? { body: { value: [] } } : { status: 404 }));
   a.pathCache.set('id:ORGCFG', { id: 'ORGCFG', type: 'file' });
   await a.getPermissions('id:ORGCFG');
-  assert.equal(perms.length, 1);
+  assert.equal(perms.filter((c) => c.url === '/sites/S/drives/D/items/ORGCFG/permissions').length, 1);
+  assert.ok(perms.every((c) => c.url.startsWith('/sites/S/drives/D/items/ORGCFG')), 'no own-drive probe, site drive only');
 });
 
 test('bare id anchor (finding 63): no configured drive -> no fallback probe', async () => {
@@ -605,23 +512,6 @@ test('exec: aifs_get_permissions passes include_inherited through to getPermissi
   assert.match(block, /hasOwnProperty\.call\(args,\s*'include_inherited'\)/);
   assert.match(block, /options\.includeInherited\s*=\s*args\.include_inherited/);
   assert.match(block, /getPermissions\(args\.path,\s*options\)/);
-});
-
-test('the /tmp PKCE copy is per install, not per tenant (finding 116)', async () => {
-  const d1 = await mkdtemp(path.join(os.tmpdir(), 'od-pkce-i1-'));
-  const d2 = await mkdtemp(path.join(os.tmpdir(), 'od-pkce-i2-'));
-  const a = new OneDriveAdapter(); const b = new OneDriveAdapter();
-  try {
-    await a.initialize({ tenant_id: 'T-SAME', client_id: 'C-SAME' }, d1);
-    await b.initialize({ tenant_id: 'T-SAME', client_id: 'C-SAME' }, d2);
-    assert.notEqual(a.pkceTmpPath, b.pkceTmpPath);
-    const ra = await a.startAuth();
-    const rb = await b.startAuth();
-    assert.notEqual(new URL(ra.auth_url).searchParams.get('code_challenge'), new URL(rb.auth_url).searchParams.get('code_challenge'));
-  } finally {
-    await a._clearVerifier(); await b._clearVerifier();
-    await rm(d1, { recursive: true, force: true }); await rm(d2, { recursive: true, force: true });
-  }
 });
 
 // ─── Credential-store lock and rejected-sign-in detection (bug 20261118-68dff8bf-143550-c1a2) ───
@@ -770,4 +660,225 @@ test('credential lock (bug c1a2): released, dead-PID and stale locks can be take
   assert.equal(credLockIsBreakable({ pid: process.pid, nonce: 'other', ts: now }, now), true, 'our pid, another process\'s nonce');
   assert.equal(credLockIsBreakable({ pid: process.pid, nonce: CRED_PROC_NONCE, ts: now - 60_000 }, now), true, 'stale');
   assert.equal(credLockIsBreakable({ pid: process.pid, nonce: CRED_PROC_NONCE, ts: now }, now), false, 'live and fresh');
+});
+
+// ─── 2.9.0 OD1: refresh-failure classification (core 4.3.0 part A §4.2-§4.3) ───
+
+import { chmod } from 'node:fs/promises';
+
+const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0;
+const EXPIRED = () => ({ access_token: 'a1', refresh_token: 'r1', expires_at: Date.now() - 1000 });
+
+/** Run fn with globalThis.fetch replaced; always restored. */
+async function withFetch(fake, fn) {
+  const real = globalThis.fetch; globalThis.fetch = fake;
+  try { return await fn(); } finally { globalThis.fetch = real; }
+}
+const tokenResponse = (status, body) => async () => ({ ok: status >= 200 && status < 300, status, statusText: `HTTP ${status}`, json: async () => body });
+
+async function statusWith(fake) {
+  const dir = await credFixture(EXPIRED());
+  try {
+    return await withFetch(fake, async () => (await adapterOn(dir)).getAuthStatus());
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+test('OD1: a thrown fetch error with cause ENOTFOUND is network_error, needs_auth false', async () => {
+  const st = await statusWith(async () => { throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }); });
+  assert.equal(st.authenticated, false); assert.equal(st.reason, 'network_error'); assert.equal(st.needs_auth, false);
+  assert.match(st.detail, /Token refresh failed \(network_error\)/);
+});
+
+test('OD1: cause SELF_SIGNED_CERT_IN_CHAIN and a 407 are tls_or_proxy_error, needs_auth false', async () => {
+  const a = await statusWith(async () => { throw new TypeError('fetch failed', { cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' } }); });
+  assert.equal(a.reason, 'tls_or_proxy_error'); assert.equal(a.needs_auth, false);
+  const b = await statusWith(tokenResponse(407, {}));
+  assert.equal(b.reason, 'tls_or_proxy_error'); assert.equal(b.needs_auth, false);
+});
+
+test('OD1 (A2): 503 and 429 from the token endpoint are network_error, needs_auth false', async () => {
+  for (const status of [503, 429, 500]) {
+    const st = await statusWith(tokenResponse(status, { error: 'temporarily_unavailable' }));
+    assert.equal(st.reason, 'network_error', String(status)); assert.equal(st.needs_auth, false);
+  }
+});
+
+test('OD1: 400 invalid_grant is expired with the plain message; 400 invalid_client is refresh_failed; both need a sign-in', async () => {
+  const a = await statusWith(tokenResponse(400, { error: 'invalid_grant', error_codes: [70008] }));
+  assert.equal(a.reason, 'expired'); assert.equal(a.needs_auth, true);
+  assert.match(a.detail, /Microsoft rejected your saved agent-index sign-in/);
+  const b = await statusWith(tokenResponse(400, { error: 'invalid_client', error_description: 'AADSTS7000215: bad client' }));
+  assert.equal(b.reason, 'refresh_failed'); assert.equal(b.needs_auth, true);
+  assert.match(b.detail, /AADSTS7000215/);
+});
+
+test('OD1: the store write failing after a good refresh is credential_write_failed, needs_auth false', async () => {
+  const dir = await credFixture(EXPIRED());
+  try {
+    await withFetch(tokenResponse(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 }), async () => {
+      const a = await adapterOn(dir);
+      a._writeCredential = async () => { throw Object.assign(new Error('EACCES: permission denied, open onedrive.json'), { code: 'EACCES' }); };
+      const st = await a.getAuthStatus();
+      assert.equal(st.reason, 'credential_write_failed'); assert.equal(st.needs_auth, false);
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD1: a read-only onedrive.json in a writable folder is credential_write_failed', { skip: IS_ROOT && 'root ignores file modes' }, async () => {
+  const dir = await credFixture(EXPIRED());
+  try {
+    await chmod(path.join(dir, 'onedrive.json'), 0o444);
+    await withFetch(tokenResponse(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 }), async () => {
+      const st = await (await adapterOn(dir)).getAuthStatus();
+      assert.equal(st.reason, 'credential_write_failed'); assert.equal(st.needs_auth, false);
+    });
+  } finally { await chmod(path.join(dir, 'onedrive.json'), 0o644).catch(() => {}); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD1 (lock-file rule): a read-only credential folder makes taking the lock fail: credential_write_failed, never refresh_failed', { skip: IS_ROOT && 'root ignores file modes' }, async () => {
+  const dir = await credFixture(EXPIRED());
+  let calls = 0;
+  try {
+    await chmod(dir, 0o555);
+    await withFetch(async () => { calls++; return { ok: true, json: async () => ({}) }; }, async () => {
+      const st = await (await adapterOn(dir)).getAuthStatus();
+      assert.equal(st.reason, 'credential_write_failed'); assert.equal(st.needs_auth, false);
+      assert.equal(calls, 0, 'no refresh without the lock');
+    });
+  } finally { await chmod(dir, 0o755).catch(() => {}); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD1 (lock-file rule): EACCES, EPERM and EROFS while taking the lock are credential_write_failed', async () => {
+  for (const code of ['EACCES', 'EPERM', 'EROFS']) {
+    const dir = await credFixture(EXPIRED());
+    try {
+      const a = await adapterOn(dir);
+      a._withCredentialLock = async () => { throw Object.assign(new Error(`${code}: open onedrive.json.lock`), { code }); };
+      const st = await a.getAuthStatus();
+      assert.equal(st.reason, 'credential_write_failed', code); assert.equal(st.needs_auth, false, code);
+      await assert.rejects(() => a._refreshToken(), (e) => e.code === 'NOT_AUTHENTICATED' && e.details.reason === 'credential_write_failed');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('OD1: a data call with an expired token and a network failure is NOT_AUTHENTICATED network_error, needs_auth false', async () => {
+  const dir = await credFixture(EXPIRED());
+  try {
+    await withFetch(async () => { throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }); }, async () => {
+      const a = await adapterOn(dir);
+      await assert.rejects(() => a.read('/shared/x.md'), (e) => {
+        const r = e.toResponse();
+        return r.error === 'NOT_AUTHENTICATED' && r.reason === 'network_error' && r.needs_auth === false;
+      });
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD1: no credential and expiry without a refresh token both say needs_auth true', async () => {
+  const a = makeAdapter(); a.tokens = null;
+  assert.deepEqual(await a.getAuthStatus(), { authenticated: false, backend: 'onedrive', reason: 'no_credential', needs_auth: true });
+  a.tokens = { access_token: 'x', expires_at: Date.now() - 1000 };
+  const st = await a.getAuthStatus();
+  assert.equal(st.reason, 'expired'); assert.equal(st.needs_auth, true);
+});
+
+// ─── 2.9.0 OD2: a Graph 401 on an unexpired token renews once and retries (part A §4.4) ───
+
+/** Fake Microsoft: token endpoint and Graph. graph(url, authToken) -> { status, body }. */
+function fakeMicrosoft({ token, graph }) {
+  const seen = { token: 0, graph: [] };
+  const fake = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/oauth2/v2.0/token')) {
+      seen.token++;
+      const r = await token(seen.token);
+      return { ok: r.status === 200, status: r.status, statusText: '', json: async () => r.body };
+    }
+    const auth = opts.headers?.Authorization || '';
+    seen.graph.push({ url: u, auth });
+    const r = await graph(u, auth);
+    return {
+      ok: r.status >= 200 && r.status < 300, status: r.status, statusText: '',
+      headers: new Map(), json: async () => r.body ?? {},
+      arrayBuffer: async () => new TextEncoder().encode(r.text ?? '').buffer,
+    };
+  };
+  return { fake, seen };
+}
+
+test('OD2: Graph 401 on an unexpired token -> one refresh, one retry, success', async () => {
+  const dir = await credFixture({ access_token: 'a1', refresh_token: 'r1', expires_at: Date.now() + 3600_000 });
+  const ms = fakeMicrosoft({
+    token: () => ({ status: 200, body: { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 } }),
+    graph: (u, auth) => (auth === 'Bearer a1' ? { status: 401, body: { error: { code: 'InvalidAuthenticationToken' } } } : { status: 200, body: { size: 5 }, text: 'hello' }),
+  });
+  try {
+    await withFetch(ms.fake, async () => {
+      const a = await adapterOn(dir);
+      const s = await a.stat('/shared/x.md');
+      assert.equal(s.size, 5);
+      assert.equal(ms.seen.token, 1, 'one refresh');
+      assert.equal(ms.seen.graph.filter((g) => g.auth === 'Bearer a1').length, 1, 'the refused request once');
+      assert.equal(a.tokens.access_token, 'a2');
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD2: Graph 401 twice -> the plain expired message', async () => {
+  const dir = await credFixture({ access_token: 'a1', refresh_token: 'r1', expires_at: Date.now() + 3600_000 });
+  const ms = fakeMicrosoft({
+    token: () => ({ status: 200, body: { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 } }),
+    graph: () => ({ status: 401, body: { error: { code: 'InvalidAuthenticationToken' } } }),
+  });
+  try {
+    await withFetch(ms.fake, async () => {
+      const a = await adapterOn(dir);
+      await assert.rejects(() => a.stat('/shared/x.md'), (e) => e.code === 'NOT_AUTHENTICATED'
+        && e.details.reason === 'expired' && e.details.needs_auth === true
+        && /Microsoft rejected your saved agent-index sign-in/.test(e.message));
+      assert.equal(ms.seen.token, 1, 'renewed once only');
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD2: Graph 401 and the renewal rejected (invalid_grant) -> the plain expired message', async () => {
+  const dir = await credFixture({ access_token: 'a1', refresh_token: 'r1', expires_at: Date.now() + 3600_000 });
+  const ms = fakeMicrosoft({
+    token: () => ({ status: 400, body: { error: 'invalid_grant', error_codes: [50173] } }),
+    graph: () => ({ status: 401, body: {} }),
+  });
+  try {
+    await withFetch(ms.fake, async () => {
+      const a = await adapterOn(dir);
+      await assert.rejects(() => a.read('/shared/x.md'), (e) => e.code === 'NOT_AUTHENTICATED'
+        && e.details.reason === 'expired' && /Never copy your sign-in/.test(e.message) && /AADSTS50173/.test(e.details.refresh_detail));
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD2: a Graph 401 with the renewal unreachable is the transient network_error, not expired', async () => {
+  const dir = await credFixture({ access_token: 'a1', refresh_token: 'r1', expires_at: Date.now() + 3600_000 });
+  const ms = fakeMicrosoft({
+    token: () => { throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }); },
+    graph: () => ({ status: 401, body: {} }),
+  });
+  try {
+    await withFetch(ms.fake, async () => {
+      const a = await adapterOn(dir);
+      await assert.rejects(() => a.list('/shared'), (e) => e.code === 'NOT_AUTHENTICATED'
+        && e.details.reason === 'network_error' && e.details.needs_auth === false);
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('OD2: noAuthRetry skips the renewal (exchangeCode runs under the library\'s lock)', async () => {
+  const dir = await credFixture({ access_token: 'a1', refresh_token: 'r1', expires_at: Date.now() + 3600_000 });
+  const ms = fakeMicrosoft({ token: () => ({ status: 500, body: {} }), graph: () => ({ status: 401, body: {} }) });
+  try {
+    await withFetch(ms.fake, async () => {
+      const a = await adapterOn(dir);
+      await assert.rejects(() => a._graph('/me', { noAuthRetry: true }), (e) => e.status === 401);
+      assert.equal(ms.seen.token, 0);
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

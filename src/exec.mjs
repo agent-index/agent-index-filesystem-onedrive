@@ -10,8 +10,16 @@
  * Mirrors the gdrive executor: default-quiet output, byte-exact read stdout,
  * persisted path cache, content/content_file/content_stdin write payloads,
  * and if_revision pass-through for revision-aware writes.
+ *
+ * 2.9.0 (core 4.3.0): sign-in through the shared library (startSignIn /
+ * completeSignIn; outside Cowork a detached listener started as
+ * `exec.mjs --aifs-auth-listener` picks up the browser's reply), aifs_auth_status
+ * through authStatusResponse, arguments a tool doesn't take refused before any
+ * configuration or network call, the library path cache (saved only when it
+ * changed), and an AIFS_VERBOSE trace of path resolution and Graph calls.
  */
 
+import { fileURLToPath } from 'node:url';
 import {
   initEnvironment,
   loadConfig,
@@ -23,37 +31,32 @@ import {
   missingSegments,
   needsOrgMap,
   hasBareIdAnchor,
+  pathArgs,
+  matchOrgPrefix,
   IDEMPOTENT_TOOLS,
-  readPendingAuth,
-  writePendingAuth,
-  clearPendingAuth,
-  reusedAuthResponse,
-  writeIdentity,
-  readIdentity,
-  bootstrapState,
+  // 2.4.0: sign-in, argument check, path cache, trace, responses.
+  authStatusResponse,
+  startSignIn,
+  completeSignIn,
+  runAuthListener,
+  LISTENER_FLAG,
+  checkArgs,
+  loadPathCache,
+  savePathCache,
+  createTrace,
+  stripDebugFields,
+  responseForUnknownError,
 } from '@agent-index/filesystem';
 import { AifsError } from '@agent-index/filesystem/errors';
-import { argWarnings } from './arg-warnings.mjs';
+import { TOOL_ARGS, WRITE_BATCH_ENTRY_ARGS, WARN_ONLY_ARGS, NEXT_RELEASE } from './tool-args.mjs';
 import { OneDriveAdapter } from './adapters/onedrive.js';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { readFile } from 'node:fs/promises';
 
 const VERBOSE = process.env.AIFS_VERBOSE === '1' || process.argv.includes('--verbose');
-const DEBUG_FIELDS = new Set(['debug', 'raw_response', '_trace', '_timing']);
-
-function stripDebugFields(value) {
-  if (VERBOSE || value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map(stripDebugFields);
-  const out = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (DEBUG_FIELDS.has(k)) continue;
-    out[k] = stripDebugFields(v);
-  }
-  return out;
-}
 
 function normalizePathArgs(args) {
   if (!args || typeof args !== 'object') return args;
+  if (Array.isArray(args)) return args; // never reshape a non-object (the argument check refuses it)
   const out = { ...args };
   // NOTE: do not touch id:{itemId} anchors (no backslashes) — only logical paths.
   const fix = (p) => (typeof p === 'string' && !p.startsWith('id:') ? p.replace(/\\/g, '/') : p);
@@ -65,39 +68,13 @@ function normalizePathArgs(args) {
   return out;
 }
 
-// ─── Path cache persistence ───────────────────────────────────────────
+// ─── Path cache scope ─────────────────────────────────────────────────
 
-const PATH_CACHE_FILENAME = 'path-cache.json';
-const PATH_CACHE_MAX_AGE_MS = 30 * 60 * 1000;
-const PATH_CACHE_MAX_ENTRIES = 2000;
-
-async function loadPathCache(credentialStore) {
-  const cachePath = join(credentialStore, PATH_CACHE_FILENAME);
-  try {
-    const data = JSON.parse(await readFile(cachePath, 'utf-8'));
-    if (data.timestamp && (Date.now() - data.timestamp) > PATH_CACHE_MAX_AGE_MS) return new Map();
-    const map = new Map(Object.entries(data.entries || {}));
-    // CI-025: keep the first-written time so re-saving doesn't extend the expiry.
-    map._createdAt = typeof data.timestamp === 'number' ? data.timestamp : Date.now();
-    return map;
-  } catch {
-    return new Map();
-  }
-}
-
-async function savePathCache(credentialStore, pathCache, createdAt = Date.now()) {
-  const cachePath = join(credentialStore, PATH_CACHE_FILENAME);
-  const entries = {};
-  let count = 0;
-  for (const [key, value] of pathCache) {
-    if (count >= PATH_CACHE_MAX_ENTRIES) break;
-    entries[key] = value;
-    count++;
-  }
-  try {
-    await mkdir(dirname(cachePath), { recursive: true });
-    await writeFile(cachePath, JSON.stringify({ timestamp: createdAt, entries }), 'utf-8');
-  } catch { /* non-fatal */ }
+/** The saved path cache belongs to one site library (part E §2.3, E9). */
+function pathCacheScope(connection) {
+  const site = connection?.site_id || '';
+  const drive = connection?.drive_id || '';
+  return site || drive ? `${site}|${drive}` : null;
 }
 
 // ─── Tool routing ─────────────────────────────────────────────────────
@@ -121,7 +98,8 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
   switch (toolName) {
     case 'aifs_read':
       requireArgs(toolName, args, [['path', 'path']]);
-      return adapter.read(args.path);
+      // 2.9.0 (C2 #19): encoding "base64" always returns the base64: form.
+      return adapter.read(args.path, { encoding: args.encoding });
 
     case 'aifs_write': {
       requireArgs(toolName, args, [['path', 'path']]);
@@ -147,7 +125,14 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
         writeOptions.ifRevision = args.if_revision;
       }
       const res = await adapter.write(args.path, content, writeOptions);
-      return { success: true, path: args.path, revision: res?.revision ?? null };
+      return {
+        success: true,
+        path: args.path,
+        revision: res?.revision ?? null,
+        ...(res?.guard_check ? { guard_check: res.guard_check } : {}),
+        ...(res?.superseded_by ? { superseded_by: res.superseded_by } : {}),
+        ...(res?.duplicates ? { duplicates: res.duplicates } : {}),
+      };
     }
 
     case 'aifs_list': {
@@ -176,54 +161,33 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
       return { success: true };
     }
 
-    case 'aifs_auth_status': {
-      // CI-025 (§5): also report the bootstrap state, from local files only.
-      const status = await adapter.getAuthStatus();
-      let email = status?.user_identity && status.user_identity !== 'unknown' ? status.user_identity : null;
-      if (email && ctx.credentialStore) await writeIdentity(ctx.credentialStore, email);
-      if (!email && ctx.credentialStore) email = await readIdentity(ctx.credentialStore);
-      const b = bootstrapState({ configPath: process.env.AIFS_CONFIG_PATH, authenticated: !!status?.authenticated, email });
-      return {
-        ...status,
-        bootstrap: b.bootstrap,
-        ...(b.member_hash !== undefined ? { member_hash: b.member_hash } : {}),
-        ...(b.reason ? { bootstrap_reason: b.reason } : {}),
-        // finding 108: the signed-in account isn't always the agent-index email
-        ...(b.identity_match === false ? { identity_match: false, signed_in_hash: b.signed_in_hash } : {}),
-        ...(b.local_member_hashes ? { local_member_hashes: b.local_member_hashes } : {}),
-      };
-    }
+    case 'aifs_auth_status':
+      // 2.9.0 (part A §2.2): the library composes the answer (bootstrap, auth_reason,
+      // saved_identity), from local files only, the same way on both adapters.
+      return authStatusResponse({
+        status: await adapter.getAuthStatus(),
+        credentialStore: ctx.credentialStore,
+        configPath: process.env.AIFS_CONFIG_PATH,
+      });
 
     case 'aifs_authenticate': {
       // pkcerestart (bug 20260615-8d20ea22-pkcerestart): if the caller passes an
-      // auth_code but forgets action:"complete", infer complete — defaulting to
-      // "start" silently restarted the flow and (pre-fix) rotated the verifier,
-      // invalidating the code. With the adapter's verifier-reuse this is already
-      // harmless, but inferring intent removes the footgun entirely.
+      // auth_code but forgets action:"complete", infer complete.
       const action = args.action || (args.auth_code ? 'complete' : 'start');
       if (action === 'start') {
-        // CI-025 (§4): a second start returns the sign-in already in progress
-        // (under 10 minutes old; the adapter also reuses its PKCE verifier for
-        // that window), unless force:true.
-        if (!args.force && ctx.credentialStore) {
-          const pending = await readPendingAuth(ctx.credentialStore);
-          // Reuse only while the PKCE verifier that link was made with still exists;
-          // otherwise complete would fail ("Missing PKCE verifier").
-          const verifier = pending && typeof adapter._readVerifier === 'function' ? await adapter._readVerifier() : null;
-          if (pending && verifier?.code_verifier) return reusedAuthResponse(pending);
-        }
-        if (args.force && typeof adapter._clearVerifier === 'function') await adapter._clearVerifier();
-        const started = await adapter.startAuth({ fresh: !!args.force });
-        if (ctx.credentialStore && started?.auth_url) await writePendingAuth(ctx.credentialStore, started);
-        return started;
+        // 2.9.0 (part A §2.6.3): the shared library reuses a sign-in in progress (under 10
+        // minutes old) unless force:true; outside Cowork it also starts a listener on this
+        // computer (this file, run with --aifs-auth-listener) so nothing needs pasting.
+        return startSignIn({
+          adapter,
+          credentialStore: ctx.credentialStore,
+          force: !!args.force,
+          listenerEntry: fileURLToPath(import.meta.url),
+        });
       }
       if (action === 'complete') {
-        const done = await adapter.completeAuth(args.auth_code);
-        if (ctx.credentialStore) {
-          await clearPendingAuth(ctx.credentialStore);
-          if (done?.user_identity) await writeIdentity(ctx.credentialStore, done.user_identity);
-        }
-        return done;
+        // auth_code must be the whole redirected address (code and state); a bare code is refused.
+        return completeSignIn({ adapter, credentialStore: ctx.credentialStore, auth_code: args.auth_code });
       }
       throw new AifsError('INVALID_ARGS', `Unknown auth action: ${action}`,
         { tool: toolName, valid_actions: ['start', 'complete'] });
@@ -250,7 +214,7 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
       return adapter.resolveIdentity(ref);
     }
 
-    // ─── v2.0 access-control ops — ACL fast-follow (currently NOT_IMPLEMENTED) ──
+    // ─── v2.0 access-control ops ──
     case 'aifs_share': {
       requireArgs(toolName, args, [['path', 'path'], 'subject', 'role']);
       return adapter.share(args.path, args.subject, args.role, {});
@@ -318,9 +282,31 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
   }
 }
 
+// ─── Sign-in listener mode (part A §2.6.6) ────────────────────────────
+
+/**
+ * `exec.mjs --aifs-auth-listener`: started detached by aifs_authenticate start outside
+ * Cowork. Serves the pending sign-in in the credential folder until it is completed,
+ * replaced or 10 minutes old, then exits. Never reaches the argument check or the org map.
+ */
+async function listenerMain() {
+  initEnvironment();
+  let config;
+  try { config = await loadConfig(); } catch { process.exit(1); }
+  if (config.backend !== 'onedrive') process.exit(1);
+  const adapter = new OneDriveAdapter();
+  try { await adapter.initialize(config.connection, config.auth.credentialStore); } catch { process.exit(1); }
+  await runAuthListener({ adapter, credentialStore: config.auth.credentialStore });
+  process.exit(0);
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────
 
 async function main() {
+  if (process.argv[2] === LISTENER_FLAG) {
+    await listenerMain();
+    return;
+  }
   const args = process.argv.slice(2);
   if (args.length === 0 || args[0] === '--help' || args[0] === '-h') {
     console.log(JSON.stringify({
@@ -331,9 +317,10 @@ async function main() {
         'aifs_search', 'aifs_transfer_ownership',
         'aifs_write_batch', 'aifs_stat_batch'],
       // Argument signatures, kept in step with routeToolCall above.
-      // "?" = optional. An unknown argument is ignored, with a warning on stderr.
+      // "?" = optional. An argument the tool doesn't take is refused with INVALID_ARGS,
+      // naming it and the arguments the tool takes.
       arguments: {
-        aifs_read: '{path}',
+        aifs_read: '{path, encoding?: "base64"}',
         aifs_write: '{path, content | content_file | content_stdin, encoding?, if_revision?}',
         aifs_list: '{path, recursive?}',
         aifs_exists: '{path}',
@@ -344,7 +331,7 @@ async function main() {
         aifs_authenticate: '{action?: "start"|"complete", auth_code?, force?}',
         aifs_resolve_site: '{site_url}',
         aifs_resolve_identity: '{ref} (aliases: email, subject, identity, upn, user, member, recipient)',
-        aifs_share: '{path, subject, role}',
+        aifs_share: '{path, subject, role} (inherit is accepted and ignored on OneDrive)',
         aifs_unshare: '{path, subject}',
         aifs_get_permissions: '{path, include_inherited?}',
         aifs_search: '{scope, name_contains?, type?: "file"|"folder"|"any", max_results?}',
@@ -353,13 +340,17 @@ async function main() {
         aifs_stat_batch: '{paths: [...]}',
       },
       notes: [
-        'aifs_write: give exactly one of content, content_file, content_stdin. Inline content is bounded by the OS argument limit (~128 KiB); content_file and content_stdin have no size limit. If more than one is given, content wins, then content_file, then content_stdin.',
-        'encoding "base64": a content_file/content_stdin payload is taken as raw bytes (use for binary files; otherwise it is read as UTF-8). An inline content string must itself be base64.',
-        'if_revision: revision from aifs_stat; the write fails with REVISION_CONFLICT if the file has changed since.',
+        'An argument a tool doesn\'t take is refused (INVALID_ARGS), naming it and the arguments the tool takes (with a suggestion when one fits). Fix the name and retry.',
+        'aifs_write: give exactly one of content, content_file, content_stdin. Inline content is bounded by the OS argument limit (~128 KiB); content_file and content_stdin have no size limit. If more than one is given, content wins, then content_file, then content_stdin (a warning on stderr names the ignored ones).',
+        'encoding "base64" on aifs_write: a content_file / content_stdin payload is the raw bytes themselves; the executor encodes them. Don\'t put base64 text in the file (it would be stored as that text). An inline content string must itself be base64.',
+        'aifs_read encoding "base64": always returns base64: followed by the base64 of the bytes, printed as is (not JSON); without it, text files come back as text and binary files in the base64: form.',
+        'if_revision: revision (cTag) from aifs_stat; the write fails with REVISION_CONFLICT if the file has changed since, or has been deleted (reason file_missing). On OneDrive the guarded write is one conditional request (If-Match); for files over 4 MB the tag is checked again just before the upload completes (reason changed_during_upload) and the version history is checked after it: a version that landed in between is put back and the write reports REVISION_CONFLICT (stage after_write, restored true/false/"uncertain"). Retries after a failed size or end-marker check carry the tag of this call\'s own upload and never overwrite another save. superseded_by on a successful write: your save landed and someone saved after you. guard_check "unconfirmed": the after-check couldn\'t read the version history.',
+        'aifs_get_permissions returns listing_version 2: visible false means you can\'t see the item\'s sharing (not that nobody has access); entries carry subject_type, backend_role, inherited (true or null), inherited_from_id, inherited_from_drive_id.',
         'Paths: absolute paths address the org SharePoint library; id:{item_id} is your own OneDrive (retried once on the site library if not found); id:{drive_id}:{item_id} is that drive. aifs_search scope takes a path or an id: anchor.',
         'Org locations are addressed by plain path: /org-config.json, /members-registry.json, /shared/..., /{collection}/... The executor finds them from org-config on the org site drive (2.8.0). Drive-qualified id:{drive_id}:{item_id} addresses still work and pass through unchanged.',
-        'aifs_authenticate {action?: "start"|"complete", auth_code?, force?}: start returns the sign-in already in progress (under 10 minutes old) instead of a new link; pass force:true to start over.',
-        'aifs_auth_status also returns bootstrap: ready | needs_auth | needs_setup, from local files only. needs_setup means no member workspace on this install; when the signed-in account (e.g. a Microsoft UPN) is not the agent-index email, identity_match is false and member_hash is the only local workspace (null if there are several: resolve from the member\'s agent-index email).',
+        'aifs_authenticate {action?: "start"|"complete", auth_code?, force?}: start: in Cowork, returns a link and expects the whole redirected address back; elsewhere, also starts a sign-in listener on this computer (status awaiting_callback) so nothing needs pasting. A second start within 10 minutes returns the same link; force:true starts over. complete: auth_code must be the whole address from the browser\'s address bar (it carries code and state); a bare code is refused. With no auth_code it waits up to 20 s for the listener.',
+        'aifs_auth_status also returns bootstrap: ready | needs_auth | needs_setup, from local files only, plus auth_reason (a busy or unreachable sign-in: credential_lock_busy, network_error, tls_or_proxy_error, credential_write_failed; not a reason to sign in again) and saved_identity (the saved email when not signed in). needs_setup means no member workspace on this install; when the signed-in account (e.g. a Microsoft UPN) is not the agent-index email, identity_match is false and member_hash is the only local workspace (null if there are several: resolve from the member\'s agent-index email).',
+        'AIFS_VERBOSE=1 prints each path-resolution step (cache hit or miss, org-map prefix, anchor drive, Graph calls) with timings on stderr.',
       ],
     }, null, 2));
     process.exit(0);
@@ -374,16 +365,27 @@ async function main() {
       process.exit(1);
     }
   }
-  toolArgs = normalizePathArgs(toolArgs);
 
-  // CI-018 Phase 1: name ignored arguments on stderr (stdout stays the tool's
-  // output, byte-exact for aifs_read). The call still runs exactly as before.
-  // A warning must never break a call: if building or printing one fails, the call runs anyway.
-  try {
-    for (const w of argWarnings(toolName, toolArgs)) {
-      process.stderr.write(`aifs-exec: warning: ${w}\n`);
-    }
-  } catch { /* warnings are best-effort */ }
+  // 2.9.0 (part E §5, O25): an argument the tool doesn't take is refused, before
+  // normalizePathArgs (which would reshape an array), configuration, sign-in or any
+  // network call. Warn-only arguments and content-source duplicates go to stderr
+  // (stdout stays the tool's output, byte-exact for aifs_read).
+  const chk = checkArgs(toolName, toolArgs, {
+    toolArgs: TOOL_ARGS, batchEntryArgs: WRITE_BATCH_ENTRY_ARGS, warnOnly: WARN_ONLY_ARGS, nextRelease: NEXT_RELEASE,
+  });
+  for (const w of chk.warnings || []) {
+    try { process.stderr.write(`aifs-exec: warning: ${w}\n`); } catch { /* warnings are best-effort */ }
+  }
+  // The library's check never breaks a call: on an internal fault it returns no error and says
+  // why it was skipped, and the call runs as before.
+  if (chk.skipped) {
+    try { process.stderr.write(`aifs-exec: warning: argument check skipped (${chk.skipped})\n`); } catch { /* best effort */ }
+  }
+  if (chk.error) {
+    console.log(JSON.stringify({ error: chk.error.code, message: chk.error.message, ...chk.error.details }, null, 2));
+    process.exit(1);
+  }
+  toolArgs = normalizePathArgs(toolArgs);
 
   initEnvironment();
 
@@ -400,12 +402,14 @@ async function main() {
   try { await adapter.initialize(config.connection, config.auth.credentialStore); }
   catch (err) { console.log(JSON.stringify({ error: 'INIT_ERROR', message: `Adapter initialization failed: ${err.message}` })); process.exit(1); }
 
+  const trace = createTrace({ enabled: VERBOSE });
+  adapter.setTrace(trace);
+
   const credentialStore = config.auth.credentialStore;
-  const cachedPaths = await loadPathCache(credentialStore);
-  const cacheCreatedAt = cachedPaths._createdAt || Date.now();
-  for (const [path, entry] of cachedPaths) {
-    if (!adapter.pathCache.has(path)) adapter.pathCache.set(path, entry);
-  }
+  // 2.9.0 (part E §2.3): the library's path cache, scoped to the site library, saved only
+  // when it changed and expiring 30 minutes after its first save.
+  const cacheScope = pathCacheScope(config.connection);
+  adapter.pathCache = await loadPathCache(credentialStore, { scope: cacheScope });
 
   // CI-025 (technical design §2-§3): org map. On OneDrive plain paths already
   // work; seeding registers the org's own item ids on the site drive so a bare
@@ -429,6 +433,12 @@ async function main() {
           r = await resolveOrgMap({ ...ctx, mode: 'missing-prefix', segment: seg });
           if (r.map) orgMap = r.map;
           if (VERBOSE && r.rebuilt && orgMap) warn(`aifs: org map: rebuilt for /${seg} (org-config changed)${r.persist === false ? ', not saved' : ' and saved'} (${Object.keys(orgMap.prefixes || {}).length} prefixes)`);
+        }
+        if (VERBOSE) {
+          for (const p of pathArgs(toolName, toolArgs)) {
+            const m = matchOrgPrefix(orgMap, p);
+            trace(m ? `org map: ${p} -> prefix ${m.prefix} (id ${m.entry?.id ?? 'unknown'})` : `org map: ${p} -> no org prefix`);
+          }
         }
         toolArgs = canonicalizeArgs(orgMap, toolName, toolArgs);
         adapter.seedOrgPrefixes(orgMap.prefixes);
@@ -460,7 +470,7 @@ async function main() {
       adapter.seedOrgPrefixes(orgMap.prefixes);
       result = await routeToolCall(adapter, toolName, toolArgs, { credentialStore });
     }
-    const stripped = typeof result === 'string' ? result : stripDebugFields(result);
+    const stripped = typeof result === 'string' ? result : stripDebugFields(result, { verbose: VERBOSE });
     if (typeof stripped === 'string') {
       // Byte-exact: file content is emitted without an appended newline
       // (parity with gdrive 2.6.0 F4 — console.log would poison hashes/diffs).
@@ -471,16 +481,20 @@ async function main() {
   } catch (err) {
     exitCode = 1;
     if (err instanceof AifsError) {
-      const resp = stripDebugFields(err.toResponse());
+      const resp = stripDebugFields(err.toResponse(), { verbose: VERBOSE });
       // §2.5: a call that ran without the org map and still failed says why the map was missing.
       if (orgMapReason && resp && typeof resp === 'object') resp.org_map = orgMapReason;
       console.log(JSON.stringify(resp, null, 2));
     } else {
-      console.log(JSON.stringify({ error: 'BACKEND_ERROR', message: err.message }));
+      // 2.9.0 (C2 #18): a raw backend error gets the standard response (a permission 403 is
+      // ACCESS_DENIED, a throttling or quota 403 BACKEND_ERROR with its reason, a 401 NOT_AUTHENTICATED).
+      const attempted = toolArgs?.path ?? toolArgs?.source ?? toolArgs?.scope;
+      console.log(JSON.stringify(responseForUnknownError(err, typeof attempted === 'string' ? attempted : undefined)));
     }
   } finally {
-    // CI-025: save the path cache after errors too (it was skipped before).
-    await savePathCache(credentialStore, adapter.pathCache, cacheCreatedAt);
+    // CI-025: save the path cache after errors too; 2.9.0: only when it changed.
+    await savePathCache(credentialStore, adapter.pathCache, { scope: cacheScope });
+    if (VERBOSE) trace.summary(toolName);
   }
   if (exitCode) process.exit(exitCode);
 }

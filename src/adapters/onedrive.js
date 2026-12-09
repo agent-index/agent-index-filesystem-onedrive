@@ -18,7 +18,22 @@ import {
   InvalidRoleError,
   InvalidSubjectError,
   InvalidScopeError,
+  CreateDeniedError,
+  classify403,
+  errorReason,
 } from '@agent-index/filesystem/errors';
+// Subpath imports only: the package root also loads server.js and the MCP SDK, which made each
+// exec process start ~300 ms slower (OneDrive review round 1, item 2).
+import {
+  classifyRefreshError,
+  refreshNeedsAuth,
+  classifyTokenResponse,
+} from '@agent-index/filesystem/refresh-errors';
+import { statesMatch } from '@agent-index/filesystem/states-match'; // not ./sign-in: that loads env.js and undici
+import { stripDebugFields } from '@agent-index/filesystem/exec-util';
+import { PathCache } from '@agent-index/filesystem/path-cache';
+import { NO_TRACE } from '@agent-index/filesystem/trace';
+import { listingVisible, listingHidden, hasOwnerOrEditor } from '@agent-index/filesystem/permissions';
 
 /**
  * EXTERNAL_SHARE_BLOCKED — a share with a recipient OUTSIDE the tenant was
@@ -104,6 +119,14 @@ export class ExternalShareBlockedError extends AifsError {
   }
 }
 
+/** Display names for Graph permission roles (backend_role_name, listing version 2). */
+const GRAPH_ROLE_NAMES = Object.freeze({
+  read: 'Can view',
+  write: 'Can edit',
+  owner: 'Owner',
+  'sp.full control': 'Full control',
+});
+
 /** Basic syntactic email check (not deliverability — just "is this shaped like an address"). */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -143,25 +166,71 @@ const REDIRECT_URI = 'http://localhost:3939/'; // matches the registered app (si
 // identitymap resolver 403s on every lookup (bug 20260620-8d20ea22-identityperm).
 const SCOPES = 'User.Read User.Read.All Files.ReadWrite.All Sites.ReadWrite.All offline_access';
 
-/** Accept either a raw OAuth code or a pasted callback URL; return the code. */
-function _extractAuthCode(input) {
-  if (input == null) return undefined;
-  if (typeof input !== 'string') return input;
-  const trimmed = input.trim();
-  if (!trimmed) return undefined;
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
-    try {
-      const u = new URL(trimmed, 'http://localhost');
-      const code = u.searchParams.get('code');
-      if (code) return code;
-    } catch { /* fall through */ }
-  }
-  if (trimmed.includes('code=') && !trimmed.includes(' ')) {
-    const match = trimmed.match(/[?&]?code=([^&\s]+)/);
-    if (match) return decodeURIComponent(match[1]);
-  }
-  return trimmed;
+/** How long a stored PKCE pair may be reused by a non-fresh createSignIn (a sign-in's lifetime). */
+const PKCE_FRESH_MS = 10 * 60 * 1000;
+
+/**
+ * The plain message for a sign-in Microsoft rejected (bug c1a2): a refresh token that
+ * was refused (invalid_grant), and a Graph 401 that a renewal didn't fix (part A §4.4).
+ */
+export const REJECTED_SIGN_IN_MESSAGE = 'Not authenticated: expired. Microsoft rejected your saved agent-index sign-in. It was probably '
+  + 'replaced (for example, used somewhere else) or revoked. Sign in again on this computer with '
+  + '@ai:member-bootstrap. Never copy your sign-in to another machine.';
+
+/** NOT_AUTHENTICATED / expired with the plain message; refresh_reason 'expired', needs_auth true. */
+function rejectedSignInError(refreshDetail) {
+  const e = new NotAuthenticatedError('expired');
+  e.message = REJECTED_SIGN_IN_MESSAGE;
+  e.details.refresh_reason = 'expired';
+  e.details.needs_auth = true;
+  if (refreshDetail) e.details.refresh_detail = refreshDetail;
+  return e;
 }
+
+// ─── Write-safety messages (core 4.3.0 part E §3.2, §3.5, §4.1, §4.2) ────
+
+const FILE_MISSING_MSG = (path) => `Revision mismatch at path: ${path}. The file no longer exists (deleted or moved to the trash since you read it). Re-read, re-apply changes, and retry.`;
+const RESTORED_MSG = (path) => `Revision mismatch at path: ${path}. Another write landed just before yours; its version has been put back as the current one. Re-read, re-apply changes, and retry.`;
+
+/** A version's (or upload response's) lastModifiedDateTime in ms; NaN when absent. */
+function versionTime(v) {
+  return Date.parse(v?.lastModifiedDateTime ?? '');
+}
+
+/** A version id "major.minor" ("3.0", "512.1") as a comparable number; null for any other id. */
+function versionNumber(v) {
+  const m = /^(\d+)\.(\d+)$/.exec(String(v?.id ?? ''));
+  return m ? Number(m[1]) * 1e6 + Number(m[2]) : null;
+}
+
+/** Who saved a version (Graph lastModifiedBy), or null. */
+function versionAuthor(v) {
+  const u = v?.lastModifiedBy?.user || {};
+  return u.email || u.displayName || null;
+}
+
+function utcWhen(iso) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return 'an unknown time';
+  return `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
+
+const NOT_RESTORED_MSG = ({ path, who, when, reason, other, current }) => {
+  const head = current === true
+    ? `Your change to ${path} was saved, but it replaced a version ${who} saved at ${when}, which couldn't be put back automatically (${reason}). Don't make your change again: it is already in the file.`
+    : `Your change to ${path} may already be in the file; read it before doing anything else. It replaced a version ${who} saved at ${when}, which couldn't be put back automatically (${reason}).`;
+  return `${head} The other version is kept in the file's version history (version ${other}); open the file in OneDrive or SharePoint, choose Version history, and restore it, or merge its content into the current file.`;
+};
+
+const SLIPPED_MSG = ({ path, who, slipped, ours }) => `The current version of ${path} is ${who}'s earlier version, which was put back; another save landed while that happened (${slipped.length} version(s), kept in the file's version history: ${slipped.join(', ')}), and your version is kept there too (version ${ours}). Those versions may already contain your change: read them and merge into the current file rather than making your change again.`;
+
+// Unguarded "superseded" verify error; same wording as gdrive (review round 2, item 2).
+const SUPERSEDED_MSG = (path, reason) => (reason === 'unverifiable'
+  ? `write: the upload to ${path} couldn't be confirmed complete, and another write replaced it before it could be checked or retried, so it wasn't retried over that write. Re-read ${path} before writing again.`
+  : `write: the upload to ${path} was incomplete, and another write replaced it before it could be retried, so it wasn't retried over that write. Re-read ${path} before writing again.`);
+
+// Guarded "superseded" conflict message; same wording as gdrive (review round 2, item 2).
+const GUARDED_SUPERSEDED_MSG = (path, reason) => `Your write to ${path} may not have been saved completely, and another write replaced it before it could be retried (${reason}). Read ${path} before doing anything else, and re-apply your change only if it is missing.`;
 
 /**
  * Microsoft OneDrive / SharePoint backend adapter for the AIFS MCP server.
@@ -197,10 +266,14 @@ export class OneDriveAdapter {
     this.pkcePath = null;
     this.pkceTmpPath = null;
     this.tokens = null;
-    this._codeVerifier = null;
     this._ownDriveOk = false; // cached: member's own OneDrive confirmed provisioned
-    // path cache: normalized logical path -> { id, type, etag, ctag }
-    this.pathCache = new Map();
+    // path cache: normalized logical path -> { id, type, etag, ctag }. The executor
+    // replaces it with the saved one (library path-cache.js, 2.9.0).
+    this.pathCache = new PathCache();
+    // Sign-in hooks for the shared library's sign-in flow (part A §2.6.1).
+    this.signInProvider = { backend: 'onedrive', service: 'OneDrive', account: 'Microsoft' };
+    // Verbose trace (part E §4.6); a no-op until the executor calls setTrace.
+    this._trace = NO_TRACE;
     // bare id-anchor itemId -> drive base it was found on ('/me/drive' or the
     // configured drive base); filled by _resolveAnchorDrive (finding 63).
     this._anchorBase = new Map();
@@ -226,8 +299,8 @@ export class OneDriveAdapter {
     }
 
     this.credentialPath = join(credentialStore, 'onedrive.json');
-    // PKCE verifier persistence between the (separate-process) start/complete
-    // auth invocations. PRIMARY is a sandbox-local tmp path (shared across exec
+    // PKCE verifier (and, from 2.9.0, the sign-in's state) persistence between the
+    // separate-process start/complete auth invocations. PRIMARY is a sandbox-local tmp path (shared across exec
     // processes in the same sandbox, NOT subject to the workspace-mount
     // write-then-immediate-read race that lost the verifier in ms-install-4 —
     // bug 20260615-8d20ea22-pkcerestart). The workspace path is kept as a
@@ -250,7 +323,7 @@ export class OneDriveAdapter {
   async getAuthStatus() {
     const base = { backend: 'onedrive' };
     if (!this.tokens || !this.tokens.access_token) {
-      return { authenticated: false, ...base, reason: 'no_credential' };
+      return { authenticated: false, ...base, reason: 'no_credential', needs_auth: true };
     }
     if (this.tokens.expires_at && this.tokens.expires_at < Date.now()) {
       if (this.tokens.refresh_token) {
@@ -267,14 +340,23 @@ export class OneDriveAdapter {
           if (e instanceof CredentialLockBusyError) {
             return { authenticated: false, ...base, reason: 'credential_lock_busy', needs_auth: false, detail: e.message };
           }
-          // A rejected refresh token (invalid_grant) is 'expired', with the plain message (bug c1a2).
-          if (e && e.details && e.details.reason === 'expired' && e.details.refresh_detail) {
-            return { authenticated: false, ...base, reason: 'expired', detail: e.message };
+          // A classified refresh failure (2.9.0, part A §4.3): rejected (expired, refresh_failed)
+          // needs a sign-in; busy or unreachable (network_error, tls_or_proxy_error,
+          // credential_write_failed) does not. Kallista's rejected-sign-in error carries
+          // refresh_reason 'expired' and the plain message.
+          if (e && e.code === 'NOT_AUTHENTICATED' && e.details && e.details.refresh_reason) {
+            return {
+              authenticated: false, ...base,
+              reason: e.details.refresh_reason,
+              needs_auth: e.details.needs_auth ?? refreshNeedsAuth(e.details.refresh_reason),
+              detail: e.message,
+            };
           }
-          return { authenticated: false, ...base, reason: 'expired' };
+          const reason = classifyRefreshError(e);
+          return { authenticated: false, ...base, reason, needs_auth: refreshNeedsAuth(reason), detail: e?.message || String(e) };
         }
       }
-      return { authenticated: false, ...base, reason: 'expired' };
+      return { authenticated: false, ...base, reason: 'expired', needs_auth: true };
     }
     return {
       authenticated: true, ...base,
@@ -284,9 +366,9 @@ export class OneDriveAdapter {
     };
   }
 
-  _authUrl(verifier) {
-    this._codeVerifier = verifier || randomBytes(32).toString('base64url');
-    const codeChallenge = createHash('sha256').update(this._codeVerifier).digest('base64url');
+  /** The authorize URL for a PKCE verifier and the sign-in's state (2.9.0: state added). */
+  _authUrl(verifier, state) {
+    const codeChallenge = createHash('sha256').update(verifier).digest('base64url');
     const params = new URLSearchParams({
       client_id: this.connection.client_id,
       response_type: 'code',
@@ -296,6 +378,7 @@ export class OneDriveAdapter {
       code_challenge_method: 'S256',
       prompt: 'select_account',
     });
+    if (state) params.set('state', state);
     const tenant = this.connection.tenant_id; // single-tenant
     return `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize?${params.toString()}`;
   }
@@ -306,9 +389,9 @@ export class OneDriveAdapter {
     return [this.pkceTmpPath, this.pkcePath].filter(Boolean);
   }
 
-  /** Persist the verifier to every path (best-effort). Returns true if any write landed. */
-  async _persistVerifier(verifier) {
-    const payload = JSON.stringify({ code_verifier: verifier, created: Date.now() });
+  /** Persist the verifier and the sign-in's state to every path (best-effort). Returns true if any write landed. */
+  async _persistVerifier(verifier, state) {
+    const payload = JSON.stringify({ code_verifier: verifier, state: state || null, created: Date.now() });
     let wrote = false;
     for (const p of this._pkcePaths()) {
       try {
@@ -344,69 +427,101 @@ export class OneDriveAdapter {
       let survived = false;
       try { await readFile(p, 'utf-8'); survived = true; } catch { /* gone */ }
       if (survived) {
-        try { await writeFile(p, JSON.stringify({ code_verifier: null, created: 0 }), 'utf-8'); } catch { /* */ }
+        try { await writeFile(p, JSON.stringify({ code_verifier: null, state: null, created: 0 }), 'utf-8'); } catch { /* */ }
       }
     }
-    this._codeVerifier = null;
   }
 
-  async startAuth({ fresh = false } = {}) {
-    // pkcerestart (bug 20260615-8d20ea22-pkcerestart): TWO defenses.
-    // (1) Persistence: write the verifier to a sandbox-local tmp path (primary)
-    //     so it reliably survives between the separate start/complete exec
-    //     processes — the workspace-mount write was lost to a write-then-read
-    //     race in ms-install-4 ("verifier didn't carry over"), which is the real
-    //     root cause. (2) Reuse: if a still-fresh verifier is already persisted,
-    //     REUSE it (same challenge) so an accidentally re-issued `start` doesn't
-    //     rotate it and invalidate an already-obtained code. Codes are ~10 min.
+  // ─── Sign-in hooks (2.9.0; part A §2.6.1, §4.5) ─────────────────────
+  //
+  // The shared library's startSignIn / completeSignIn / runAuthListener drive the
+  // sign-in; this adapter supplies only what is Microsoft-specific. The PKCE
+  // verifier stays in OneDrive's own files (tmp first, workspace second;
+  // pkcerestart), which now also hold the sign-in's state.
+
+  /**
+   * Make (or, unless fresh, reuse) the PKCE pair for a sign-in.
+   * pkcerestart (bug 20260615-8d20ea22-pkcerestart): the pair is persisted to a
+   * sandbox-local tmp path first so it survives between the separate start/complete
+   * (and listener) processes. A non-fresh call reuses a stored pair under 10 minutes
+   * old that carries a state (an old-format pair without one is never reused);
+   * otherwise a new verifier and the given state are stored.
+   * Returns { auth_url, state } (the state actually in the URL; no verifier).
+   */
+  async createSignIn({ fresh = false, state } = {}) {
     let verifier = null;
-    let reused = false;
-    const existing = await this._readVerifier();
-    const FRESH_MS = 10 * 60 * 1000;
-    // fresh: a forced start (aifs_authenticate force:true) never reuses (finding 116).
-    if (!fresh && existing?.code_verifier && existing.created && (Date.now() - existing.created) < FRESH_MS) {
-      verifier = existing.code_verifier;
-      reused = true;
+    let useState = null;
+    if (!fresh) {
+      const existing = await this._readVerifier();
+      if (existing?.code_verifier && typeof existing.state === 'string' && existing.state
+          && existing.created && (Date.now() - existing.created) < PKCE_FRESH_MS) {
+        verifier = existing.code_verifier;
+        useState = existing.state;
+      }
     }
-
-    const authUrl = this._authUrl(verifier); // verifier=null → fresh
-
-    if (!reused) {
-      await this._persistVerifier(this._codeVerifier);
+    if (!verifier) {
+      verifier = randomBytes(32).toString('base64url');
+      useState = state || randomBytes(32).toString('base64url');
+      await this._persistVerifier(verifier, useState);
     }
-    return {
-      status: 'awaiting_code',
-      auth_url: authUrl,
-      message:
-        (reused
-          ? 'A sign-in is already in progress — resuming it (your earlier code, if any, is still valid). '
-          : '') +
-        'Open this URL in your browser and sign in with your Microsoft 365 account. After granting ' +
-        'access, the page will try to redirect to http://localhost:3939/ and fail to load — that is ' +
-        'EXPECTED. Copy the FULL URL from your browser address bar (it contains "?code=...") and pass it ' +
-        'back as auth_code to the "complete" step. If sign-in fails with a public-client error, enable ' +
-        '"Allow public client flows = Yes" (Entra -> App registrations -> your app -> Authentication -> Advanced settings).',
-    };
+    return { auth_url: this._authUrl(verifier, useState), state: useState };
   }
 
-  async completeAuth(authCode) {
-    authCode = _extractAuthCode(authCode);
-    if (!authCode) throw new AuthFailedError('No authorization code provided');
-
-    // Recover the PKCE verifier persisted by startAuth (separate process) —
-    // tmp-first, then workspace fallback (see _readVerifier / pkcerestart).
-    let verifier = this._codeVerifier;
-    if (!verifier) {
-      const v = await this._readVerifier();
-      verifier = v?.code_verifier || null;
+  /**
+   * The secrets for a pending sign-in record: { state, code_verifier } from OneDrive's
+   * own files (tmp first, then workspace), only when the stored state equals the
+   * record's; otherwise null (two starts racing can leave the record naming one
+   * sign-in and the files the other; null makes the next start fresh).
+   */
+  async signInSecrets(record) {
+    const want = record?.state;
+    if (typeof want !== 'string' || !want) return null;
+    for (const p of this._pkcePaths()) {
+      let v = null;
+      try { v = JSON.parse(await readFile(p, 'utf-8')); } catch { continue; }
+      if (v?.code_verifier && typeof v.state === 'string' && statesMatch(v.state, want)) {
+        return { state: v.state, code_verifier: v.code_verifier };
+      }
     }
-    if (!verifier) {
+    return null;
+  }
+
+  /** Remove the stored PKCE pair (verifier and state) from both files. */
+  async clearSignInSecrets() {
+    await this._clearVerifier();
+  }
+
+  /** The credential-store lock, for the library's exchange (not re-entrant). */
+  async withCredentialLock(fn) {
+    return this._withCredentialLock(fn);
+  }
+
+  /** Replaced in 2.9.0 by the executor's aifs_authenticate (library startSignIn). */
+  async startAuth() {
+    throw new AifsError('INVALID_ARGS', 'startAuth is no longer used: sign in with the executor\'s aifs_authenticate (action "start").', {});
+  }
+
+  /** Replaced in 2.9.0 by the executor's aifs_authenticate (library completeSignIn). */
+  async completeAuth() {
+    throw new AifsError('INVALID_ARGS', 'completeAuth is no longer used: sign in with the executor\'s aifs_authenticate (action "complete").', {});
+  }
+
+  /**
+   * Exchange an authorization code for tokens and save them (part A §4.5). The
+   * library calls this with the credential lock already held, so it never takes
+   * the lock: the store is written with the plain _writeCredential, and the /me
+   * lookup skips the 401 renew-and-retry (noAuthRetry), which would wait on the
+   * same lock. Returns { user_identity }.
+   */
+  async exchangeCode({ code, code_verifier } = {}) {
+    if (!code) throw new AuthFailedError('No authorization code provided');
+    if (!code_verifier) {
       throw new AuthFailedError(
-        'Missing PKCE verifier. Run the authenticate "start" step again, then "complete" with the ' +
-        'same credential store (do not delete .agent-index/credentials between the two steps).'
+        'Missing PKCE verifier. Start the sign-in again (aifs_authenticate action "start") and use the new link.'
       );
     }
-
+    const verifier = code_verifier;
+    const authCode = code;
     const tenant = this.connection.tenant_id;
     const tokenUrl = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`;
     const body = new URLSearchParams({
@@ -434,9 +549,9 @@ export class OneDriveAdapter {
           { retryable: false }
         );
       }
-      if (/expired|invalid_grant/i.test(desc)) {
+      if (err.error === 'invalid_grant' || /expired|invalid_grant|redeemed/i.test(desc)) {
         throw new AuthFailedError(
-          'The authorization code expired or was already used (codes are single-use). Run authentication again.',
+          'The authorization code expired or was already used (codes are single-use). Open the same sign-in link again and paste the new address.',
           { retryable: true }
         );
       }
@@ -449,14 +564,10 @@ export class OneDriveAdapter {
       refresh_token: data.refresh_token,
       expires_at: Date.now() + data.expires_in * 1000,
     };
+    // Plain write: the library already holds the credential lock (part A §2.6.1 lock rule).
     await this._writeCredential(this.tokens);
-    await this._clearVerifier(); // remove verifier from tmp + workspace
-    const email = await this._getUserEmail();
-    return {
-      status: 'authenticated',
-      user_identity: email,
-      message: `Successfully authenticated to Microsoft 365 as ${email}.`,
-    };
+    const email = await this._getUserEmail({ noAuthRetry: true });
+    return { user_identity: email };
   }
 
   // ─── Org path seeding (CI-025, 2.8.0) ───────────────────────────────
@@ -479,7 +590,12 @@ export class OneDriveAdapter {
 
   // ─── File operations ─────────────────────────────────────────────────
 
-  async read(path) {
+  /**
+   * Read a file. opts.encoding 'base64' (2.9.0, C2 #19) always returns 'base64:' + the
+   * base64 of the bytes (same form as gdrive); other values are ignored. Without it,
+   * text comes back as text and content containing NUL in the base64: form.
+   */
+  async read(path, opts = {}) {
     await this._ensureAuth();
     await this._guardOwnDrive(path);
     const addr = this._addr(path);
@@ -547,6 +663,7 @@ export class OneDriveAdapter {
         }
       }
 
+      if (opts && opts.encoding === 'base64') return 'base64:' + buffer.toString('base64');
       const text = buffer.toString('utf-8');
       if (text.includes('\0')) return 'base64:' + buffer.toString('base64');
       return text;
@@ -556,53 +673,154 @@ export class OneDriveAdapter {
     }
   }
 
+  /**
+   * Write a file (2.9.0 write safety, core 4.3.0 part E §4.1-§4.2):
+   *   - Guarded (options.ifRevision = the cTag the caller read): the item is read first;
+   *     a deleted item is REVISION_CONFLICT reason file_missing (nothing recreated), a
+   *     different cTag a before_write conflict; the PUT (or upload session) carries
+   *     If-Match: eTag, and a 412 is a before_write conflict.
+   *   - Rewrites after a failed size or end-marker check carry If-Match with the tag of
+   *     this call's last upload (guarded or not); a 412 whose cTag is still ours (eTag
+   *     drift) refreshes the tag and retries once, otherwise our torn upload was
+   *     superseded: never rewritten over (verify conflict / superseded_before_retry).
+   *   - When the head's cTag isn't our upload's, the item's versions decide: a newer
+   *     version on top of our complete one is success with superseded_by; ours torn or
+   *     not identifiable is a verify conflict (our_write_current null) or
+   *     AIFS_WRITE_VERIFY_FAILED; no newer version is drift (tags re-baselined).
+   *   - Upload sessions (> 4 MB) of a guarded write or a rewrite re-check the cTag before
+   *     the last chunk and cancel on a change (changed_during_upload); a guarded one is
+   *     checked after commit against the versions list and a version that slipped in is
+   *     restored (decision 44 option c), else guard_check "unconfirmed".
+   *   - A refused create (403) of the file or a parent folder is ACCESS_DENIED with
+   *     action "create" (CreateDeniedError).
+   * Returns { revision, guard_check?, superseded_by? }.
+   */
   async write(path, content, options = {}) {
     await this._ensureAuth();
     await this._guardOwnDrive(path);
     const addr = this._addr(path);
-
-    // Ensure parent directories exist — Graph does NOT auto-create them on a
-    // path-addressed PUT (it 404s). This is the single most common silent
-    // failure if omitted.
-    await this._ensureDir(this._parentPath(path));
-
-    // Revision-aware write (O1 = cTag): compare current cTag to ifRevision,
-    // then PUT with If-Match: eTag as a backend backstop.
-    let etagForIfMatch = null;
-    if (options.ifRevision) {
-      try {
-        const metaRes = await this._graph(`${addr.meta}?$select=cTag,eTag`, { allowNotFound: true });
-        if (metaRes.status !== 404) {
-          const meta = await metaRes.json();
-          const currentRevision = meta.cTag || null;
-          if (currentRevision !== options.ifRevision) {
-            throw new RevisionConflictError(path, options.ifRevision, currentRevision);
-          }
-          etagForIfMatch = meta.eTag || null;
-        }
-      } catch (err) {
-        if (err instanceof RevisionConflictError) throw err;
-        if (err.status !== 404) this._handleGraphError(err, path);
-      }
-    }
+    const guarded = !!options.ifRevision;
+    const ifRevision = guarded ? options.ifRevision : undefined;
+    const parentPath = this._parentPath(path);
+    const base = this._driveBaseFor(path);
 
     const isBinary = content.startsWith('base64:');
     const payload = isBinary ? Buffer.from(content.slice(7), 'base64') : Buffer.from(content, 'utf-8');
     const contentType = isBinary ? 'application/octet-stream' : 'text/plain';
     const sentinelKind = detectSentinel(content);
+    const large = payload.length > SIMPLE_UPLOAD_MAX_BYTES;
 
-    const doWrite = async () => {
-      if (payload.length > SIMPLE_UPLOAD_MAX_BYTES) {
-        return this._uploadLarge(addr, payload, etagForIfMatch);
+    let checked = null;      // the version a guarded write checked: { cTag, eTag, size, lastModifiedDateTime }
+    let ours = null;         // this call's last upload: { id, cTag, eTag, size, lastModifiedDateTime }
+    let supersededBy = null; // the head's cTag when a later write landed on top of our complete one
+    let unconfirmed = false; // a guarded upload session's after-commit check couldn't be confirmed
+
+    // The conflict or verify error for "our upload was superseded" (part E §3.5, §4.2).
+    const supersededError = (headCTag, reason) => (guarded
+      ? new RevisionConflictError(path, ifRevision, headCTag ?? null, {
+        stage: 'verify', reason, our_revision: ours?.cTag ?? null, our_write_current: null,
+        message: GUARDED_SUPERSEDED_MSG(path, reason),
+      })
+      : new AifsError('AIFS_WRITE_VERIFY_FAILED', SUPERSEDED_MSG(path, reason), {
+        path,
+        reason: reason === 'unverifiable' ? 'unverifiable' : 'superseded_before_retry',
+        our_revision: ours?.cTag ?? null,
+        current_revision: headCTag ?? null,
+      }));
+
+    // One upload (simple PUT, or a session above 4 MB) with an optional If-Match.
+    const upload = async (ifMatch, { rewrite }) => {
+      if (large) {
+        const startCTag = rewrite ? ours?.cTag : checked?.cTag;
+        const beforeLastChunk = (guarded || rewrite) && startCTag
+          ? async () => {
+            let now = null;
+            try { now = await this._metaTags(addr); } catch { now = null; } // can't tell: commit (after-check covers guarded)
+            if (now?.cTag && now.cTag !== startCTag) {
+              throw rewrite
+                ? supersededError(now.cTag, 'torn_then_superseded')
+                : new RevisionConflictError(path, ifRevision, now.cTag, { stage: 'before_write', reason: 'changed_during_upload' });
+            }
+          }
+          : null;
+        return this._uploadLarge(addr, payload, ifMatch, { beforeLastChunk });
       }
       const headers = { 'Content-Type': contentType };
-      if (etagForIfMatch) headers['if-match'] = etagForIfMatch;
+      if (ifMatch) headers['if-match'] = ifMatch;
       const res = await this._graph(addr.content, { method: 'PUT', headers, body: payload });
       return res.json();
     };
 
+    // Record an upload's response as ours; a session's last chunk can come back without a
+    // body, so missing tags are read with one GET (a small gap, documented).
+    const adopt = async (item) => {
+      const it = item && typeof item === 'object' ? item : {};
+      let m = {};
+      if (!it.id || !it.cTag || !it.eTag) {
+        try { m = (await this._metaTags(addr, 'id,cTag,eTag,size,lastModifiedDateTime')) || {}; } catch { m = {}; }
+      }
+      ours = {
+        id: it.id ?? m.id ?? ours?.id ?? null,
+        cTag: it.cTag ?? m.cTag ?? null,
+        eTag: it.eTag ?? m.eTag ?? null,
+        size: typeof it.size === 'number' ? it.size : m.size,
+        lastModifiedDateTime: it.lastModifiedDateTime ?? m.lastModifiedDateTime ?? null,
+      };
+    };
+
     try {
-      let item = await doWrite();
+      // Ensure parent directories exist — Graph does NOT auto-create them on a
+      // path-addressed PUT (it 404s). Inside the try (2.9.0), so a refused folder
+      // create is ACCESS_DENIED with action "create".
+      await this._ensureDir(parentPath);
+
+      // Revision-aware write (O1 = cTag): compare current cTag to ifRevision,
+      // then PUT with If-Match: eTag as a backend backstop.
+      if (guarded) {
+        let metaRes;
+        try {
+          metaRes = await this._graph(`${addr.meta}?$select=id,cTag,eTag,size,lastModifiedDateTime`, { allowNotFound: true });
+        } catch (err) {
+          this._handleGraphError(err, path);
+        }
+        if (metaRes.status === 404) {
+          // finding 135 item 5 (E2): a guarded write to a deleted file is a conflict, never a create.
+          throw new RevisionConflictError(path, ifRevision, null, {
+            stage: 'before_write', reason: 'file_missing', message: FILE_MISSING_MSG(path),
+          });
+        }
+        const meta = await metaRes.json();
+        const currentRevision = meta.cTag || null;
+        if (currentRevision !== ifRevision) {
+          throw new RevisionConflictError(path, ifRevision, currentRevision, { stage: 'before_write' });
+        }
+        checked = {
+          cTag: currentRevision, eTag: meta.eTag || null,
+          size: meta.size, lastModifiedDateTime: meta.lastModifiedDateTime ?? null,
+        };
+      }
+
+      let item;
+      try {
+        item = await upload(checked?.eTag || null, { rewrite: false });
+      } catch (err) {
+        if (err instanceof AifsError) throw err;
+        const status = err.status || err.response?.status;
+        if (status === 412) {
+          // Another write landed between our check and our PUT: nothing was overwritten.
+          throw new RevisionConflictError(path, ifRevision, await this._currentCTag(addr), { stage: 'before_write' });
+        }
+        if (status === 403 && classify403(err) === 'permission') {
+          const existed = guarded ? true : !!(await this._statRaw(path));
+          if (!existed) throw new CreateDeniedError(parentPath, path);
+          throw new AccessDeniedError(path);
+        }
+        throw err;
+      }
+      await adopt(item);
+      if (guarded && large) {
+        if ((await this._afterCommitCheck({ path, addr, base, ifRevision, checked, ours, content })) === 'unconfirmed') unconfirmed = true;
+      }
 
       // Universal integrity check (bug 20260614-8d20ea22-writeverify): every
       // write is verified by size — not just sentinel-bearing files. The PUT /
@@ -631,42 +849,98 @@ export class OneDriveAdapter {
       // a read we genuinely cannot complete returns null = "cannot confirm", never a
       // false failure). On a confirmed mismatch, re-write once (the observed
       // torn-write was transient) then fail loud.
-      const committedSize = async () => {
+      //
+      // 2.9.0 (part E §3.5, §4.2): the check first reads the head's cTag with the size. A
+      // head that isn't our upload is settled from the versions list, never by rewriting
+      // over someone else's save.
+      const headMeta = async () => {
         for (let i = 0; ; i++) {
           try {
-            const mRes = await this._graph(`${addr.meta}?$select=size`);
-            const m = await mRes.json();
-            return (m && typeof m.size === 'number') ? m.size : null;
+            const m = await this._metaTags(addr, 'id,cTag,eTag,size,lastModifiedDateTime');
+            return m && typeof m === 'object' ? m : null;
           } catch (e) {
             if (i >= READ_RETRY_BACKOFF_MS.length) return null;
             await aifsSleep(READ_RETRY_BACKOFF_MS[i]);
           }
         }
       };
-      let durableSize = await committedSize();
-      if (durableSize !== null && durableSize !== payload.length) {
-        item = await doWrite();
-        durableSize = await committedSize();
-        if (durableSize !== null && durableSize !== payload.length) {
+      // { head } when the head is (still, or after drift) ours; { done: true } when a later
+      // write superseded our complete upload (success with superseded_by).
+      const checkHead = async () => {
+        const head = await headMeta();
+        if (!head) return { head: null }; // can't confirm: never a false failure
+        if (head.cTag && ours?.cTag && head.cTag !== ours.cTag) {
+          const v = await this._supersededCheck({ base, ours, payloadLength: payload.length, sentinelKind });
+          if (v === 'superseded') { supersededBy = head.cTag; return { done: true }; }
+          if (v === 'torn') throw supersededError(head.cTag, 'torn_then_superseded');
+          if (v === 'unverifiable') throw supersededError(head.cTag, 'unverifiable');
+          // drift (no newer version; e.g. SharePoint post-processing): the head is the new baseline.
+          ours = { ...ours, cTag: head.cTag, eTag: head.eTag || ours.eTag };
+        }
+        return { head };
+      };
+      // A rewrite over this call's own last upload only (E3): If-Match with its tag; on 412,
+      // the same cTag means eTag drift (retry once with the new eTag), another cTag means
+      // our torn upload was superseded.
+      const rewrite = async () => {
+        const prev = ours;
+        let retried = false;
+        for (;;) {
+          try {
+            item = await upload(ours?.eTag || null, { rewrite: true });
+            break;
+          } catch (err) {
+            if (err instanceof AifsError) throw err;
+            const status = err.status || err.response?.status;
+            if (status !== 412) throw err;
+            let now = null;
+            try { now = await this._metaTags(addr); } catch { now = null; }
+            if (!retried && now?.cTag && now.cTag === ours?.cTag && now.eTag) {
+              ours = { ...ours, eTag: now.eTag };
+              retried = true;
+              continue;
+            }
+            throw supersededError(now?.cTag ?? null, 'torn_then_superseded');
+          }
+        }
+        await adopt(item);
+        if (guarded && large) {
+          if ((await this._afterCommitCheck({ path, addr, base, ifRevision, checked: prev, ours, content })) === 'unconfirmed') unconfirmed = true;
+        }
+      };
+
+      let done = false;
+      let c = await checkHead();
+      done = !!c.done;
+      if (!done && c.head && typeof c.head.size === 'number' && c.head.size !== payload.length) {
+        await rewrite();
+        c = await checkHead();
+        done = !!c.done;
+        if (!done && c.head && typeof c.head.size === 'number' && c.head.size !== payload.length) {
           throw new AifsError(
             'AIFS_WRITE_VERIFY_FAILED',
-            `write: sent ${payload.length} bytes to "${path}" but the backend's committed copy is ${durableSize} bytes ` +
+            `write: sent ${payload.length} bytes to "${path}" but the backend's committed copy is ${c.head.size} bytes ` +
             `(re-read from a fresh metadata GET after one retry) — the upload was truncated or partial; ` +
             `do not trust the remote copy, re-write from source.`,
-            { path, expected_bytes: payload.length, actual_bytes: durableSize, verify: 'durable-readback' }
+            { path, expected_bytes: payload.length, actual_bytes: c.head.size, verify: 'durable-readback' }
           );
         }
       }
 
-      if (sentinelKind) {
+      if (!done && sentinelKind) {
+        // 'done' (superseded), true (the end marker survived) or false.
         const verifyOnce = async () => {
+          const h = await checkHead();
+          if (h.done) return 'done';
           const vRes = await this._graph(addr.content, { rawResponse: true });
           const back = Buffer.from(await vRes.arrayBuffer()).toString('utf-8');
           return detectSentinel(back) === sentinelKind;
         };
-        if (!(await verifyOnce())) {
-          item = await doWrite();
-          if (!(await verifyOnce())) {
+        let v = await verifyOnce();
+        if (v === false) {
+          await rewrite();
+          v = await verifyOnce();
+          if (v === false) {
             throw new AifsError(
               'AIFS_WRITE_VERIFY_FAILED',
               `write: AIFS:FILE-END sentinel did not survive the upload of "${path}" (retried once). ` +
@@ -677,16 +951,204 @@ export class OneDriveAdapter {
         }
       }
 
-      if (item?.id) {
+      if (ours?.id) {
         this.pathCache.set(this._normalizePath(path), {
-          id: item.id, type: 'file', etag: item.eTag, ctag: item.cTag,
+          id: ours.id, type: 'file', etag: ours.eTag, ctag: ours.cTag,
         });
       }
-      return { revision: item?.cTag || null };
+      if (unconfirmed) {
+        try {
+          process.stderr.write(`aifs: warning: write to ${path} done, but the conflict check couldn't be confirmed (the item's version history couldn't be read or didn't identify the versions)\n`);
+        } catch { /* a warning never fails a write */ }
+      }
+      return {
+        revision: ours?.cTag || null,
+        ...(unconfirmed ? { guard_check: 'unconfirmed' } : {}),
+        ...(supersededBy ? { superseded_by: supersededBy } : {}),
+      };
     } catch (err) {
       if (err instanceof AifsError) throw err;
       this._handleGraphError(err, path);
     }
+  }
+
+  /** The item's current tags (and any other fields named in select). Throws on failure. */
+  async _metaTags(addr, select = 'cTag,eTag') {
+    const r = await this._graph(`${addr.meta}?$select=${select}`);
+    return r.json();
+  }
+
+  /** The item's current cTag, best effort (null when it can't be read). */
+  async _currentCTag(addr) {
+    try { return (await this._metaTags(addr))?.cTag ?? null; } catch { return null; }
+  }
+
+  /** The item's versions (Graph driveItemVersion: id, size, lastModifiedDateTime, lastModifiedBy). Throws on failure. */
+  async _listVersions(base, itemId) {
+    return this._graphCollect(`${base}/items/${itemId}/versions`);
+  }
+
+  /** The single version whose lastModifiedDateTime and size equal ref's, or null (none or several). */
+  _findVersion(versions, ref) {
+    if (!ref || !Array.isArray(versions)) return null;
+    const t = versionTime(ref);
+    const hits = versions.filter((v) => v && versionTime(v) === t && !Number.isNaN(t)
+      && Number(v.size) === Number(ref.size));
+    return hits.length === 1 ? hits[0] : null;
+  }
+
+  /**
+   * True when the list's order can be trusted as Graph's newest-first order. Order is
+   * decided by list position, because lastModifiedDateTime has one-second precision and
+   * two saves in the same second tie (OneDrive review round 1, item 1). Time and version
+   * id are the cross-checks: every version has a time and none is newer than the one
+   * listed before it; where both ids are numeric ("3.0") they must fall down the list;
+   * and two neighbours in the same second must be settled by numeric ids. Otherwise the
+   * order is ambiguous and callers return 'unverifiable' / 'unconfirmed'.
+   */
+  _newestFirst(versions) {
+    if (!Array.isArray(versions)) return false;
+    for (let i = 0; i < versions.length; i++) {
+      const t = versionTime(versions[i]);
+      if (Number.isNaN(t)) return false;
+      if (i === 0) continue;
+      const tPrev = versionTime(versions[i - 1]);
+      if (t > tPrev) return false;
+      const n = versionNumber(versions[i]);
+      const nPrev = versionNumber(versions[i - 1]);
+      if (n !== null && nPrev !== null && !(n < nPrev)) return false;
+      if (t === tPrev && (n === null || nPrev === null)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * The head moved after our upload (part E §3.5 OneDrive rule): find our version in the
+   * versions list by lastModifiedDateTime + size. A version listed before ours (newer) ->
+   * 'superseded' when ours is complete (size, and the end marker when this call's
+   * content has one), else 'torn'; ours listed first -> 'drift'; versions unavailable,
+   * their order ambiguous (see _newestFirst) or ours not identifiable -> 'unverifiable'.
+   */
+  async _supersededCheck({ base, ours, payloadLength, sentinelKind }) {
+    if (!ours?.id) return 'unverifiable';
+    let versions;
+    try { versions = await this._listVersions(base, ours.id); } catch { return 'unverifiable'; }
+    if (!this._newestFirst(versions)) return 'unverifiable';
+    const mine = this._findVersion(versions, ours);
+    if (!mine) return 'unverifiable';
+    if (versions.indexOf(mine) === 0) return 'drift';
+    if (Number(mine.size) !== payloadLength) return 'torn';
+    if (sentinelKind) {
+      try {
+        const r = await this._graph(`${base}/items/${ours.id}/versions/${encodeURIComponent(mine.id)}/content`, { rawResponse: true });
+        const back = Buffer.from(await r.arrayBuffer()).toString('utf-8');
+        if (detectSentinel(back) !== sentinelKind) return 'torn';
+      } catch {
+        return 'unverifiable';
+      }
+    }
+    return 'superseded';
+  }
+
+  /**
+   * After an upload session of a guarded write commits (decision 44 option c; part E
+   * §4.2 step 4): the version just before ours must be the one the write checked. If
+   * another version slipped in between, the last of them is checked for completeness,
+   * the head is re-checked to still be ours, and it is restored as the current version
+   * (POST restoreVersion), then the list is read again. Always ends in a conflict when a
+   * version slipped in: restored true / false / "uncertain", with part E §3.2's
+   * our_write_current. Order is by list position (newest first), not time. Returns 'ok', or
+   * 'unconfirmed' when the versions can't be read, are not in newest-first order, or don't
+   * identify ours and the checked one (never a conflict then).
+   */
+  async _afterCommitCheck({ path, addr, base, ifRevision, checked, ours, content }) {
+    if (!ours?.id || !checked) return 'unconfirmed';
+    let versions;
+    try { versions = await this._listVersions(base, ours.id); } catch { return 'unconfirmed'; }
+    if (!this._newestFirst(versions)) return 'unconfirmed';
+    const mine = this._findVersion(versions, ours);
+    const chk = this._findVersion(versions, checked);
+    if (!mine || !chk) return 'unconfirmed';
+    const tMine = versionTime(mine);
+    const iMine = versions.indexOf(mine);
+    const iChk = versions.indexOf(chk);
+    // The checked version must be listed after (older than) ours.
+    if (!(iChk > iMine)) return 'unconfirmed';
+    // Versions listed between ours and the checked one slipped in; oldest first.
+    const foreign = versions.slice(iMine + 1, iChk).reverse();
+    if (foreign.length === 0) return 'ok';
+
+    const other = foreign[foreign.length - 1];
+    const otherRevisions = foreign.map((v) => ({ id: v.id, author: versionAuthor(v), modified: v.lastModifiedDateTime ?? null }));
+    const who = versionAuthor(other) || 'someone';
+    const when = utcWhen(other.lastModifiedDateTime);
+    const common = {
+      other_revision: other.id,
+      other_revisions: otherRevisions,
+      our_revision: ours.cTag,
+      other_modified: other.lastModifiedDateTime ?? null,
+      other_author: versionAuthor(other),
+    };
+    // Not restored: read the head before setting our_write_current (true only when it is ours).
+    const notRestored = async (reason, extra = {}) => {
+      const headCTag = await this._currentCTag(addr);
+      const current = headCTag && headCTag === ours.cTag ? true : null;
+      return new RevisionConflictError(path, ifRevision, headCTag ?? ours.cTag, {
+        stage: 'after_write', reason, restored: false, our_write_current: current, ...common, ...extra,
+        message: NOT_RESTORED_MSG({ path, who, when, reason, other: other.id, current }),
+      });
+    };
+
+    // 1. The version to put back must be complete (its size, and the end marker when ours has one).
+    try {
+      const r = await this._graph(`${base}/items/${ours.id}/versions/${encodeURIComponent(other.id)}/content`, { rawResponse: true });
+      const bytes = Buffer.from(await r.arrayBuffer());
+      const mark = detectSentinel(content);
+      const sizeOk = typeof other.size !== 'number' || bytes.length === other.size;
+      if (!sizeOk || (mark && detectSentinel(bytes.toString('utf-8')) !== mark)) throw await notRestored('other_incomplete');
+    } catch (err) {
+      if (err instanceof RevisionConflictError) throw err;
+      throw await notRestored('restore_failed', { restore_error: err?.message || String(err) });
+    }
+    // 2. The head must still be ours (restoreVersion has no If-Match; this check is the guard).
+    let headNow;
+    try { headNow = await this._metaTags(addr); } catch { throw await notRestored('head_unreadable'); }
+    if (!headNow?.cTag || headNow.cTag !== ours.cTag) throw await notRestored('changed_again');
+    // 3. Put the other version back.
+    try {
+      await this._graph(`${base}/items/${ours.id}/versions/${encodeURIComponent(other.id)}/restoreVersion`, { method: 'POST' });
+    } catch (err) {
+      throw await notRestored('restore_failed', { restore_error: err?.message || String(err) });
+    }
+    // 4. Read the list again: the version before the restored one must be ours.
+    let restored = true;
+    let slipped = [];
+    try {
+      const after = await this._listVersions(base, ours.id);
+      const ordered = this._newestFirst(after);
+      const mineAfter = ordered ? this._findVersion(after, ours) : null;
+      const iAfter = mineAfter ? after.indexOf(mineAfter) : -1;
+      if (iAfter !== 1) {
+        restored = 'uncertain';
+        // By position when ours is found; otherwise (best effort) everything after the head
+        // not older than ours, same second included.
+        const between = iAfter > 1 ? after.slice(1, iAfter)
+          : after.slice(1).filter((v) => !(versionTime(v) < tMine) && v !== mineAfter);
+        slipped = between.map((v) => ({ id: v.id, author: versionAuthor(v), modified: v.lastModifiedDateTime ?? null }));
+      }
+    } catch { /* the restore landed; whether anything slipped in can't be told */ }
+    const headCTag = await this._currentCTag(addr);
+    if (restored === 'uncertain') {
+      throw new RevisionConflictError(path, ifRevision, headCTag, {
+        stage: 'after_write', restored: 'uncertain', our_write_current: false, ...common,
+        overwritten_revisions: slipped,
+        message: SLIPPED_MSG({ path, who, slipped: slipped.map((s) => s.id), ours: ours.cTag }),
+      });
+    }
+    throw new RevisionConflictError(path, ifRevision, headCTag, {
+      stage: 'after_write', restored: true, our_write_current: false, ...common,
+      message: RESTORED_MSG(path),
+    });
   }
 
   /**
@@ -710,9 +1172,21 @@ export class OneDriveAdapter {
     for (const entry of entries) {
       try {
         const r = await this.write(entry.path, entry.content, { ...options, ...(entry.options || {}) });
-        results.push({ path: entry.path, success: true, revision: r?.revision ?? null });
+        results.push({
+          path: entry.path, success: true, revision: r?.revision ?? null,
+          ...(r?.guard_check ? { guard_check: r.guard_check } : {}),
+          ...(r?.superseded_by ? { superseded_by: r.superseded_by } : {}),
+          ...(r?.duplicates ? { duplicates: r.duplicates } : {}),
+        });
       } catch (err) {
-        results.push({ path: entry.path, success: false, error: { code: err.code || 'AIFS_WRITE_FAILED', message: err.message } });
+        // 2.9.0 (part E §3.1): a failure entry carries the error's details (folder and
+        // action of a refused create, the REVISION_CONFLICT fields), not only code and message.
+        const details = err && err.details && typeof err.details === 'object'
+          ? stripDebugFields(err.details, { verbose: this._trace?.enabled === true }) : {};
+        results.push({
+          path: entry.path, success: false,
+          error: { code: err.code || 'AIFS_WRITE_FAILED', message: err.message, ...details },
+        });
       }
     }
     const failed = results.filter(r => !r.success).length;
@@ -1155,29 +1629,74 @@ export class OneDriveAdapter {
     const itemId = await this._resolveItemId(path);
     if (!itemId) throw new PathNotFoundError(path);
     const base = this._driveBaseFor(path);
+    // Listing version 2 (part E §4.5, §6): the item's drive and containing folder, best effort.
+    let driveId = null;
+    let parent = null;
+    try {
+      const mRes = await this._graph(`${base}/items/${itemId}?$select=id,root,parentReference`);
+      const m = await mRes.json();
+      const pr = m?.parentReference || {};
+      driveId = pr.driveId ?? null;
+      parent = (!m?.root && pr.id) ? { id: pr.id, drive_id: pr.driveId ?? null } : null;
+    } catch { /* drive and parent unknown: null */ }
+    const shape = { path, itemId, driveId, parent, callerCanEdit: null };
     let perms;
     try {
       perms = await this._graphCollect(`${base}/items/${itemId}/permissions`);
     } catch (err) {
+      const status = err?.status || err?.response?.status;
+      if (!(err instanceof AifsError) && status === 403) {
+        // A refused listing is "can't see", not ACCESS_DENIED (E5); a 403 for throttling or
+        // quota is BACKEND_ERROR with its reason, never visible: false (part E §2.1).
+        if (classify403(err) === 'permission') return listingHidden({ ...shape, reason: 'backend_refused' });
+        const reason = errorReason(err) || classify403(err);
+        throw new BackendError(`Microsoft Graph refused the permission listing of ${path} (${reason})`, err, { reason, path });
+      }
       this._handlePermissionError(err, path, null, null);
     }
-    const result = [];
-    for (const p of perms) {
-      const inherited = !!p.inheritedFrom;
-      if (!includeInherited && inherited) continue;
-      result.push({
-        subject: this._permSubject(p),
-        role: this._graphRolesToAifs(p.roles),
-        permission_id: p.id || null,
-        // Finding 73: populated from Graph's `inheritedFrom` itemReference when Graph
-        // reports it. OneDrive/SharePoint often OMITS inheritedFrom (e.g. access via
-        // site membership on a new folder) — then this stays null and inheritance
-        // simply isn't visible from this API; null does NOT prove a direct grant.
-        inherited_from: inherited ? this._inheritedFromRef(p.inheritedFrom) : null,
-        granted_date: null, // Graph permission resource has no creation time
-      });
+    const entries = perms.map((p) => this._permEntry(p));
+    // Visibility is decided on the unfiltered entries; include_inherited:false filters afterwards.
+    // partial_permissions is always the unfiltered entries, as on gdrive (review round 2, item 4).
+    const returned = includeInherited ? entries : entries.filter((e) => e.inherited !== true);
+    if (!hasOwnerOrEditor(entries)) {
+      return listingHidden({ ...shape, reason: entries.length ? 'incomplete_listing' : 'not_editor', partialEntries: entries });
     }
-    return { permissions: result };
+    return listingVisible({ ...shape, entries: returned });
+  }
+
+  /** One version-2 permission entry for a Graph permission (part E §4.5 step 2). */
+  _permEntry(p) {
+    const inherited = !!p.inheritedFrom;
+    const roles = Array.isArray(p.roles) ? p.roles.map(String) : [];
+    return {
+      subject: this._permSubject(p),
+      subject_type: this._permSubjectType(p),
+      role: this._graphRolesToAifs(p.roles),
+      backend_role: roles.join(','),
+      backend_role_name: roles.map((r) => GRAPH_ROLE_NAMES[r.toLowerCase()] || r).join(', '),
+      permission_id: p.id || null,
+      // Graph often omits inheritedFrom (finding 73; e.g. access through site membership):
+      // absence doesn't prove a direct grant, so inherited is null, not false.
+      inherited: inherited ? true : null,
+      // Finding 73: populated from Graph's `inheritedFrom` itemReference when Graph reports it.
+      inherited_from: inherited ? this._inheritedFromRef(p.inheritedFrom) : null,
+      inherited_from_id: p.inheritedFrom?.id ?? null,
+      inherited_from_drive_id: p.inheritedFrom?.driveId ?? null,
+      inherited_via: inherited ? 'folder' : null,
+      granted_date: null, // Graph permission resource has no creation time
+    };
+  }
+
+  /** user | group | site_group | link | anyone | unknown, for a Graph permission. */
+  _permSubjectType(p) {
+    const g = p.grantedToV2 || {};
+    if (g.user || g.siteUser) return 'user';
+    if (g.group) return 'group';
+    if (g.siteGroup) return 'site_group';
+    if (p.grantedTo?.user) return 'user';
+    if (p.link) return p.link.scope === 'anonymous' ? 'anyone' : 'link';
+    if (Array.isArray(p.grantedToIdentitiesV2) && p.grantedToIdentitiesV2.length) return 'user';
+    return 'unknown';
   }
 
   /**
@@ -1349,8 +1868,13 @@ export class OneDriveAdapter {
       );
     }
     switch (status) {
-      case 401: throw new NotAuthenticatedError('expired');
-      case 403: throw new AccessDeniedError(path, role ? 'share' : 'access permissions on', graphDetail);
+      case 401: throw rejectedSignInError(null);
+      case 403: {
+        const kind = classify403(err);
+        if (kind === 'permission') throw new AccessDeniedError(path, role ? 'share' : 'access permissions on', graphDetail);
+        const reason = gErr.code || kind;
+        throw new BackendError(`Microsoft Graph permissions error (${graphDetail})`, err, { reason, path });
+      }
       case 404: throw new PathNotFoundError(path);
       default:
         throw new BackendError(`Microsoft Graph permissions error (${graphDetail})`, err);
@@ -1412,7 +1936,13 @@ export class OneDriveAdapter {
 
   // ─── Large upload (session) ──────────────────────────────────────────
 
-  async _uploadLarge(addr, payload, etagForIfMatch) {
+  /**
+   * Upload over 4 MB through an upload session. The session is created with If-Match when
+   * given, but it commits with "replace" when the last chunk arrives, so (2.9.0, part E
+   * §4.2) opts.beforeLastChunk, when given, runs just before the last chunk: if it throws,
+   * the session is cancelled (DELETE uploadUrl) and nothing is committed.
+   */
+  async _uploadLarge(addr, payload, etagForIfMatch, opts = {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (etagForIfMatch) headers['if-match'] = etagForIfMatch;
     const sessionRes = await this._graph(`${addr.content.replace(/\/content$/, '')}/createUploadSession`, {
@@ -1427,6 +1957,14 @@ export class OneDriveAdapter {
     while (start < total) {
       const end = Math.min(start + UPLOAD_CHUNK_BYTES, total);
       const chunk = payload.subarray(start, end);
+      if (end === total && typeof opts.beforeLastChunk === 'function') {
+        try {
+          await opts.beforeLastChunk();
+        } catch (err) {
+          try { await fetch(uploadUrl, { method: 'DELETE' }); } catch { /* the session expires on its own */ }
+          throw err;
+        }
+      }
       const res = await fetch(uploadUrl, {
         method: 'PUT',
         headers: {
@@ -1498,10 +2036,20 @@ export class OneDriveAdapter {
       if (!isNotFound(e)) return; // auth/throttle/etc: leave unresolved, op reports it
       ownNotFound = true;
     }
-    if (!ownNotFound) { this._anchorBase.set(id, '/me/drive'); return; }
+    const trace = this._trace || NO_TRACE;
+    if (!ownNotFound) {
+      this._anchorBase.set(id, '/me/drive');
+      if (trace.enabled) trace(`anchor ${id}: found in your OneDrive`);
+      return;
+    }
     try {
       const r2 = await this._graph(`${configured}/items/${id}?$select=id`, { allowNotFound: true });
-      if (r2.status !== 404) this._anchorBase.set(id, configured);
+      if (r2.status !== 404) {
+        this._anchorBase.set(id, configured);
+        if (trace.enabled) trace(`anchor ${id}: not in your OneDrive, pinned to the org library`);
+      } else if (trace.enabled) {
+        trace(`anchor ${id}: not in your OneDrive or the org library`);
+      }
     } catch { /* not on the configured drive either — the op's own 404 stands */ }
   }
 
@@ -1556,15 +2104,40 @@ export class OneDriveAdapter {
 
   // ─── Graph plumbing ──────────────────────────────────────────────────
 
+  /**
+   * One Microsoft Graph request. 2.9.0:
+   *   - A 401 on a token that hasn't expired (a revoke or a password reset; continuous
+   *     access evaluation) renews once and repeats the request (part A §4.4, A3). A
+   *     rejected renewal throws the plain expired error; a busy or unreachable renewal
+   *     throws its own (transient) error; a second 401 falls through to the 401 error,
+   *     which _handleGraphError reports with the same plain message. noAuthRetry: true
+   *     skips it (exchangeCode, which runs with the library holding the credential lock).
+   *   - With AIFS_VERBOSE each request is traced: method, path and status, with timing
+   *     (part E §4.6). Never the token or the body.
+   */
   async _graph(urlOrPath, options = {}) {
-    const { method = 'GET', headers = {}, body, allowNotFound = false } = options;
+    const { method = 'GET', headers = {}, body, allowNotFound = false, noAuthRetry = false } = options;
     const url = urlOrPath.startsWith('https://') ? urlOrPath : `${GRAPH_ROOT}${urlOrPath}`;
-    const doFetch = () => fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${this.tokens.access_token}`, ...headers },
-      body: body !== undefined ? body : undefined,
-    });
+    const trace = this._trace || NO_TRACE;
+    const label = trace.enabled ? `graph ${method} ${this._traceUrl(url)}` : '';
+    const doFetch = () => {
+      const run = () => fetch(url, {
+        method,
+        headers: { Authorization: `Bearer ${this.tokens.access_token}`, ...headers },
+        body: body !== undefined ? body : undefined,
+      });
+      if (!trace.enabled) return run();
+      return trace.timed(label, async () => {
+        const r = await run();
+        trace.note(`-> ${r.status}`);
+        return r;
+      });
+    };
     let res = await doFetch();
+    if (res.status === 401 && !noAuthRetry && this.tokens?.refresh_token) {
+      await this._refreshToken();
+      res = await doFetch();
+    }
     if (allowNotFound && res.status === 404) return res;
     if (!res.ok) {
       // Honor Retry-After on throttling with one bounded retry.
@@ -1664,8 +2237,15 @@ export class OneDriveAdapter {
     // Resolve the anchor's drive first, even on a cache hit, so callers that then
     // use _driveBaseFor(path) address the drive the item actually lives on (finding 63).
     await this._resolveAnchorDrive(path);
+    const trace = this._trace || NO_TRACE;
     const cached = this.pathCache.get(this._normalizePath(path));
-    if (cached?.id) return cached.id;
+    if (cached?.id) {
+      trace.hit();
+      if (trace.enabled) trace(`resolve ${path}: cache hit -> ${cached.id}`);
+      return cached.id;
+    }
+    trace.miss();
+    if (trace.enabled) trace(`resolve ${path}: cache miss`);
     const meta = await this._statRaw(path);
     if (!meta) return null;
     this.pathCache.set(this._normalizePath(path), {
@@ -1688,20 +2268,35 @@ export class OneDriveAdapter {
       return;
     }
 
-    if (await this._statRaw(dirPath)) return;
+    const trace = this._trace || NO_TRACE;
+    if (await this._statRaw(dirPath)) {
+      if (trace.enabled) trace(`ensure ${dirPath}: exists`);
+      return;
+    }
 
     const parent = this._parentPath(dirPath);
     await this._ensureDir(parent);
 
     const name = this._fileName(dirPath);
     try {
-      await this._graph(`${this._addr(parent).child}`, {
+      const res = await this._graph(`${this._addr(parent).child}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
       });
+      if (trace.enabled) {
+        let id = null;
+        try { id = (await res.json())?.id ?? null; } catch { /* no body */ }
+        trace(`ensure ${dirPath}: created folder ${id ?? '(id not returned)'}`);
+      }
     } catch (err) {
-      if (err.status !== 409) throw err; // 409 = already created by a concurrent writer
+      if (err instanceof AifsError) throw err;
+      if (err.status === 409) return; // 409 = already created by a concurrent writer
+      // 2.9.0 (C2 #18): a permission refusal is "You don't have permission to create files
+      // in {folder}" (ACCESS_DENIED, action create), naming the folder the new folder was
+      // refused in; other errors are mapped as usual.
+      if (err.status === 403 && classify403(err) === 'permission') throw new CreateDeniedError(parent, dirPath);
+      this._handleGraphError(err, dirPath);
     }
   }
 
@@ -1723,54 +2318,91 @@ export class OneDriveAdapter {
     // Skip the refresh only when another process saved a DIFFERENT, still-valid token while we
     // waited. If the token on disk is the one this process already held, refresh anyway: that
     // token may have been rejected (e.g. a refresh after a 401), not merely expired (bug c1a2 review).
+    //
+    // Every failure is classified (2.9.0, part A §4.2; same rules as Google Drive): a rejected
+    // refresh token (invalid_grant) is 'expired' with the plain message; DNS, timeouts, resets and
+    // undici connect errors, and a 5xx or 429 from the token endpoint are 'network_error'; a 407 or
+    // a certificate error is 'tls_or_proxy_error'; a local write failure (the store, or the lock
+    // file in a read-only credential folder) is 'credential_write_failed'; any other refusal
+    // (invalid_client, unauthorized_client) is 'refresh_failed'. Only expired and refresh_failed
+    // set needs_auth.
     const heldAccessToken = this.tokens ? this.tokens.access_token : undefined;
-    await this._withCredentialLock(async () => {
-      try {
-        const onDisk = JSON.parse(await readFile(this.credentialPath, 'utf-8'));
-        if (onDisk && onDisk.access_token) this.tokens = onDisk;
-      } catch { /* missing or unreadable: keep what we have */ }
-      if (this.tokens && this.tokens.access_token && this.tokens.access_token !== heldAccessToken
-          && this.tokens.expires_at && (this.tokens.expires_at - 300_000) >= Date.now()) {
-        return; // another process refreshed while we waited
-      }
-      if (!this.tokens || !this.tokens.refresh_token) throw new NotAuthenticatedError('expired');
-      const tenant = this.connection.tenant_id;
-      const tokenUrl = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`;
-      const body = new URLSearchParams({
-        client_id: this.connection.client_id,
-        grant_type: 'refresh_token',
-        refresh_token: this.tokens.refresh_token,
-        scope: SCOPES,
-      });
-      const res = await fetch(tokenUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        // invalid_grant: the stored refresh token was already spent or revoked, e.g. rotated by
-        // a copy of this sign-in used somewhere else. Say so plainly (bug c1a2).
-        if (err.error === 'invalid_grant') {
+    const fail = (reason, err) => {
+      if (reason === 'expired') return rejectedSignInError(err?.refresh_detail || err?.message || null);
+      const e = new NotAuthenticatedError(reason);
+      const detail = err?.message || String(err || 'unknown error');
+      e.message = `Token refresh failed (${reason}): ${detail}`;
+      e.details.refresh_reason = reason;
+      e.details.refresh_detail = detail;
+      e.details.needs_auth = refreshNeedsAuth(reason);
+      return e;
+    };
+    try {
+      await this._withCredentialLock(async () => {
+        try {
+          const onDisk = JSON.parse(await readFile(this.credentialPath, 'utf-8'));
+          if (onDisk && onDisk.access_token) this.tokens = onDisk;
+        } catch { /* missing or unreadable: keep what we have */ }
+        if (this.tokens && this.tokens.access_token && this.tokens.access_token !== heldAccessToken
+            && this.tokens.expires_at && (this.tokens.expires_at - 300_000) >= Date.now()) {
+          return; // another process refreshed while we waited
+        }
+        if (!this.tokens || !this.tokens.refresh_token) {
+          // No refresh token: a sign-in is needed, and it is never reclassified (part A §4.2).
           const e = new NotAuthenticatedError('expired');
-          e.message = 'Not authenticated: expired. Microsoft rejected your saved agent-index sign-in. It was probably '
-            + 'replaced (for example, used somewhere else) or revoked. Sign in again on this computer with '
-            + '@ai:member-bootstrap. Never copy your sign-in to another machine.';
-          e.details.refresh_detail = `Microsoft: ${err.error}${err.error_codes ? ` (AADSTS${err.error_codes[0]})` : ''}`;
+          e.details.refresh_reason = 'expired';
+          e.details.needs_auth = true;
           throw e;
         }
-        throw new NotAuthenticatedError(
-          `Token refresh failed: ${err.error_description || err.error || 'unknown error'}`
-        );
-      }
-      const data = await res.json();
-      this.tokens = {
-        access_token: data.access_token,
-        refresh_token: data.refresh_token || this.tokens.refresh_token,
-        expires_at: Date.now() + data.expires_in * 1000,
-      };
-      await this._writeCredential(this.tokens);
-    });
+        const tenant = this.connection.tenant_id;
+        const tokenUrl = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`;
+        const body = new URLSearchParams({
+          client_id: this.connection.client_id,
+          grant_type: 'refresh_token',
+          refresh_token: this.tokens.refresh_token,
+          scope: SCOPES,
+        });
+        let res;
+        try {
+          res = await fetch(tokenUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString(),
+          });
+        } catch (err) {
+          throw fail(classifyRefreshError(err), err);
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          // invalid_grant: the stored refresh token was already spent or revoked, e.g. rotated by
+          // a copy of this sign-in used somewhere else. Say so plainly (bug c1a2).
+          const reason = classifyTokenResponse({ status: res.status, body: err });
+          if (reason === 'expired') {
+            throw rejectedSignInError(`Microsoft: ${err.error}${err.error_codes ? ` (AADSTS${err.error_codes[0]})` : ''}`);
+          }
+          throw fail(reason, {
+            message: err.error_description || err.error || res.statusText || 'unknown error',
+            status: res.status,
+          });
+        }
+        const data = await res.json();
+        this.tokens = {
+          access_token: data.access_token,
+          refresh_token: data.refresh_token || this.tokens.refresh_token,
+          expires_at: Date.now() + data.expires_in * 1000,
+        };
+        try {
+          await this._writeCredential(this.tokens);
+        } catch (err) {
+          throw fail('credential_write_failed', err);
+        }
+      });
+    } catch (err) {
+      if (err instanceof AifsError) throw err; // classified above, or CredentialLockBusyError
+      // Taking the lock failed (e.g. EACCES / EPERM / EROFS from a read-only credential
+      // folder): credential_write_failed, never a sign-in problem (part A §4.6).
+      throw fail(classifyRefreshError(err), err);
+    }
   }
 
   /** Run fn while holding the credential-store lock (bug c1a2). */
@@ -1816,9 +2448,9 @@ export class OneDriveAdapter {
     }
   }
 
-  async _getUserEmail() {
+  async _getUserEmail({ noAuthRetry = false } = {}) {
     try {
-      const res = await this._graph('/me?$select=mail,userPrincipalName');
+      const res = await this._graph('/me?$select=mail,userPrincipalName', { noAuthRetry });
       const data = await res.json();
       return data.mail || data.userPrincipalName || 'unknown';
     } catch { return 'unknown'; }
@@ -1863,14 +2495,38 @@ export class OneDriveAdapter {
   }
 
   _handleGraphError(err, path) {
+    // Typed errors pass through (2.9.0: a renewal inside _graph can throw a classified
+    // NOT_AUTHENTICATED or credential_lock_busy, which must not become BACKEND_ERROR).
+    if (err instanceof AifsError) throw err;
     const status = err.status || err.response?.status;
     switch (status) {
-      case 401: throw new NotAuthenticatedError('expired');
-      case 403: throw new AccessDeniedError(path);
+      case 401: throw rejectedSignInError(null);
+      case 403: {
+        // Only a permission refusal is ACCESS_DENIED; a 403 for throttling or quota is
+        // BACKEND_ERROR with Graph's reason (part E §2.1 classify403, §7).
+        const kind = classify403(err);
+        if (kind === 'permission') throw new AccessDeniedError(path);
+        const reason = errorReason(err) || kind;
+        throw new BackendError(`Microsoft Graph refused the request (${reason}): ${err.message}`, err, { reason, path });
+      }
       case 404: throw new FileNotFoundError(path);
       case 412: throw new RevisionConflictError(path, undefined, undefined);
       default:
         throw new BackendError(`Microsoft Graph API error (${status ?? 'unknown'}): ${err.message}`, err);
     }
+  }
+
+  /** A Graph URL for the verbose trace: no host, query string cut at 80 characters. */
+  _traceUrl(url) {
+    let p = String(url).replace(/^https:\/\/[^/]+/, '');
+    if (p.startsWith('/v1.0/')) p = p.slice(5);
+    const q = p.indexOf('?');
+    if (q !== -1 && p.length - q > 80) p = `${p.slice(0, q + 80)}...`;
+    return p;
+  }
+
+  /** Verbose trace (part E §4.6). The executor passes the library's createTrace(); default no-op. */
+  setTrace(trace) {
+    this._trace = trace && typeof trace === 'function' ? trace : NO_TRACE;
   }
 }
