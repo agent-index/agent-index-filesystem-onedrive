@@ -667,6 +667,8 @@ test('credential lock (bug c1a2): released, dead-PID and stale locks can be take
 import { chmod } from 'node:fs/promises';
 
 const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0;
+// A folder's mode can't make it read-only on Windows (only files honour the read-only attribute).
+const NO_FOLDER_MODES = IS_ROOT ? 'root ignores file modes' : (process.platform === 'win32' && 'Windows ignores folder modes');
 const EXPIRED = () => ({ access_token: 'a1', refresh_token: 'r1', expires_at: Date.now() - 1000 });
 
 /** Run fn with globalThis.fetch replaced; always restored. */
@@ -735,7 +737,7 @@ test('OD1: a read-only onedrive.json in a writable folder is credential_write_fa
   } finally { await chmod(path.join(dir, 'onedrive.json'), 0o644).catch(() => {}); await rm(dir, { recursive: true, force: true }); }
 });
 
-test('OD1 (lock-file rule): a read-only credential folder makes taking the lock fail: credential_write_failed, never refresh_failed', { skip: IS_ROOT && 'root ignores file modes' }, async () => {
+test('OD1 (lock-file rule): a read-only credential folder makes taking the lock fail: credential_write_failed, never refresh_failed', { skip: NO_FOLDER_MODES }, async () => {
   const dir = await credFixture(EXPIRED());
   let calls = 0;
   try {

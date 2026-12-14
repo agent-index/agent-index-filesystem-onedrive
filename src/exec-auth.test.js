@@ -14,6 +14,8 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const EXEC = path.join(here, 'exec.mjs');
 const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0;
+// A folder's mode can't make it read-only on Windows (only files honour the read-only attribute).
+const NO_FOLDER_MODES = IS_ROOT ? 'root ignores file modes' : (process.platform === 'win32' && 'Windows ignores folder modes');
 
 const STUB = `
 import { appendFileSync } from 'node:fs';
@@ -166,7 +168,7 @@ test('exec: aifs_auth_status with no credential says needs_auth true and bootstr
   } finally { await t.cleanup(); }
 });
 
-test('exec: a read-only credential folder at start is pending_not_saved (M18) and leaves no PKCE pair in either file', { skip: IS_ROOT && 'root ignores file modes' }, async () => {
+test('exec: a read-only credential folder at start is pending_not_saved (M18) and leaves no PKCE pair in either file', { skip: NO_FOLDER_MODES }, async () => {
   const t = await install();
   try {
     await chmod(t.creds, 0o555);
