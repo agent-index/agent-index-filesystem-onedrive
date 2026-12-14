@@ -1856,9 +1856,9 @@ var require_dispatcher_base = __commonJS({
       }
       close(callback) {
         if (callback === void 0) {
-          return new Promise((resolve2, reject) => {
+          return new Promise((resolve3, reject) => {
             this.close((err, data) => {
-              return err ? reject(err) : resolve2(data);
+              return err ? reject(err) : resolve3(data);
             });
           });
         }
@@ -1896,12 +1896,12 @@ var require_dispatcher_base = __commonJS({
           err = null;
         }
         if (callback === void 0) {
-          return new Promise((resolve2, reject) => {
+          return new Promise((resolve3, reject) => {
             this.destroy(err, (err2, data) => {
               return err2 ? (
                 /* istanbul ignore next: should never error */
                 reject(err2)
-              ) : resolve2(data);
+              ) : resolve3(data);
             });
           });
         }
@@ -3779,7 +3779,7 @@ var require_util2 = __commonJS({
     var { redirectStatusSet, referrerPolicySet: referrerPolicyTokens, badPortsSet } = require_constants3();
     var { getGlobalOrigin } = require_global();
     var { collectASequenceOfCodePoints, collectAnHTTPQuotedString, removeChars, parseMIMEType } = require_data_url();
-    var { performance: performance2 } = __require("node:perf_hooks");
+    var { performance: performance3 } = __require("node:perf_hooks");
     var { isBlobLike, ReadableStreamFrom, isValidHTTPToken, normalizedMethodRecordsBase } = require_util();
     var assert2 = __require("node:assert");
     var { isUint8Array } = __require("node:util/types");
@@ -3880,10 +3880,10 @@ var require_util2 = __commonJS({
     function TAOCheck() {
       return "success";
     }
-    function appendFetchMetadata(httpRequest) {
+    function appendFetchMetadata(httpRequest2) {
       let header = null;
-      header = httpRequest.mode;
-      httpRequest.headersList.set("sec-fetch-mode", header, true);
+      header = httpRequest2.mode;
+      httpRequest2.headersList.set("sec-fetch-mode", header, true);
     }
     function appendRequestOriginHeader(request) {
       let serializedOrigin = request.origin;
@@ -3938,7 +3938,7 @@ var require_util2 = __commonJS({
       };
     }
     function coarsenedSharedCurrentTime(crossOriginIsolatedCapability) {
-      return coarsenTime(performance2.now(), crossOriginIsolatedCapability);
+      return coarsenTime(performance3.now(), crossOriginIsolatedCapability);
     }
     function createOpaqueTimingInfo(timingInfo) {
       return {
@@ -4159,8 +4159,8 @@ var require_util2 = __commonJS({
     function createDeferredPromise() {
       let res;
       let rej;
-      const promise2 = new Promise((resolve2, reject) => {
-        res = resolve2;
+      const promise2 = new Promise((resolve3, reject) => {
+        res = resolve3;
         rej = reject;
       });
       return { promise: promise2, resolve: res, reject: rej };
@@ -6341,12 +6341,12 @@ upgrade: ${upgrade}\r
           cb();
         }
       }
-      const waitForDrain = () => new Promise((resolve2, reject) => {
+      const waitForDrain = () => new Promise((resolve3, reject) => {
         assert2(callback === null);
         if (socket[kError]) {
           reject(socket[kError]);
         } else {
-          callback = resolve2;
+          callback = resolve3;
         }
       });
       socket.on("close", onDrain).on("drain", onDrain);
@@ -6984,12 +6984,12 @@ var require_client_h2 = __commonJS({
           cb();
         }
       }
-      const waitForDrain = () => new Promise((resolve2, reject) => {
+      const waitForDrain = () => new Promise((resolve3, reject) => {
         assert2(callback === null);
         if (socket[kError]) {
           reject(socket[kError]);
         } else {
-          callback = resolve2;
+          callback = resolve3;
         }
       });
       h2stream.on("close", onDrain).on("drain", onDrain);
@@ -7467,16 +7467,16 @@ var require_client = __commonJS({
         return this[kNeedDrain] < 2;
       }
       async [kClose]() {
-        return new Promise((resolve2) => {
+        return new Promise((resolve3) => {
           if (this[kSize]) {
-            this[kClosedResolve] = resolve2;
+            this[kClosedResolve] = resolve3;
           } else {
-            resolve2(null);
+            resolve3(null);
           }
         });
       }
       async [kDestroy](err) {
-        return new Promise((resolve2) => {
+        return new Promise((resolve3) => {
           const requests = this[kQueue].splice(this[kPendingIdx]);
           for (let i = 0; i < requests.length; i++) {
             const request = requests[i];
@@ -7487,7 +7487,7 @@ var require_client = __commonJS({
               this[kClosedResolve]();
               this[kClosedResolve] = null;
             }
-            resolve2(null);
+            resolve3(null);
           };
           if (this[kHTTPContext]) {
             this[kHTTPContext].destroy(err, callback);
@@ -7538,7 +7538,7 @@ var require_client = __commonJS({
         });
       }
       try {
-        const socket = await new Promise((resolve2, reject) => {
+        const socket = await new Promise((resolve3, reject) => {
           client[kConnector]({
             host,
             hostname: hostname3,
@@ -7550,7 +7550,7 @@ var require_client = __commonJS({
             if (err) {
               reject(err);
             } else {
-              resolve2(socket2);
+              resolve3(socket2);
             }
           });
         });
@@ -7886,8 +7886,8 @@ var require_pool_base = __commonJS({
         if (this[kQueue].isEmpty()) {
           await Promise.all(this[kClients].map((c) => c.close()));
         } else {
-          await new Promise((resolve2) => {
-            this[kClosedResolve] = resolve2;
+          await new Promise((resolve3) => {
+            this[kClosedResolve] = resolve3;
           });
         }
       }
@@ -9105,7 +9105,7 @@ var require_readable = __commonJS({
         if (this._readableState.closeEmitted) {
           return null;
         }
-        return await new Promise((resolve2, reject) => {
+        return await new Promise((resolve3, reject) => {
           if (this[kContentLength] > limit) {
             this.destroy(new AbortError());
           }
@@ -9118,7 +9118,7 @@ var require_readable = __commonJS({
             if (signal?.aborted) {
               reject(signal.reason ?? new AbortError());
             } else {
-              resolve2(null);
+              resolve3(null);
             }
           }).on("error", noop).on("data", function(chunk) {
             limit -= chunk.length;
@@ -9137,7 +9137,7 @@ var require_readable = __commonJS({
     }
     async function consume(stream, type) {
       assert2(!stream[kConsume]);
-      return new Promise((resolve2, reject) => {
+      return new Promise((resolve3, reject) => {
         if (isUnusable(stream)) {
           const rState = stream._readableState;
           if (rState.destroyed && rState.closeEmitted === false) {
@@ -9154,7 +9154,7 @@ var require_readable = __commonJS({
             stream[kConsume] = {
               type,
               stream,
-              resolve: resolve2,
+              resolve: resolve3,
               reject,
               length: 0,
               body: []
@@ -9224,18 +9224,18 @@ var require_readable = __commonJS({
       return buffer;
     }
     function consumeEnd(consume2) {
-      const { type, body, resolve: resolve2, stream, length } = consume2;
+      const { type, body, resolve: resolve3, stream, length } = consume2;
       try {
         if (type === "text") {
-          resolve2(chunksDecode(body, length));
+          resolve3(chunksDecode(body, length));
         } else if (type === "json") {
-          resolve2(JSON.parse(chunksDecode(body, length)));
+          resolve3(JSON.parse(chunksDecode(body, length)));
         } else if (type === "arrayBuffer") {
-          resolve2(chunksConcat(body, length).buffer);
+          resolve3(chunksConcat(body, length).buffer);
         } else if (type === "blob") {
-          resolve2(new Blob(body, { type: stream[kContentType] }));
+          resolve3(new Blob(body, { type: stream[kContentType] }));
         } else if (type === "bytes") {
-          resolve2(chunksConcat(body, length));
+          resolve3(chunksConcat(body, length));
         }
         consumeFinish(consume2);
       } catch (err) {
@@ -9492,9 +9492,9 @@ var require_api_request = __commonJS({
     };
     function request(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve2, reject) => {
+        return new Promise((resolve3, reject) => {
           request.call(this, opts, (err, data) => {
-            return err ? reject(err) : resolve2(data);
+            return err ? reject(err) : resolve3(data);
           });
         });
       }
@@ -9717,9 +9717,9 @@ var require_api_stream = __commonJS({
     };
     function stream(opts, factory, callback) {
       if (callback === void 0) {
-        return new Promise((resolve2, reject) => {
+        return new Promise((resolve3, reject) => {
           stream.call(this, opts, factory, (err, data) => {
-            return err ? reject(err) : resolve2(data);
+            return err ? reject(err) : resolve3(data);
           });
         });
       }
@@ -10004,9 +10004,9 @@ var require_api_upgrade = __commonJS({
     };
     function upgrade(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve2, reject) => {
+        return new Promise((resolve3, reject) => {
           upgrade.call(this, opts, (err, data) => {
-            return err ? reject(err) : resolve2(data);
+            return err ? reject(err) : resolve3(data);
           });
         });
       }
@@ -10098,9 +10098,9 @@ var require_api_connect = __commonJS({
     };
     function connect(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve2, reject) => {
+        return new Promise((resolve3, reject) => {
           connect.call(this, opts, (err, data) => {
-            return err ? reject(err) : resolve2(data);
+            return err ? reject(err) : resolve3(data);
           });
         });
       }
@@ -13679,74 +13679,74 @@ var require_fetch = __commonJS({
     async function httpNetworkOrCacheFetch(fetchParams, isAuthenticationFetch = false, isNewConnectionFetch = false) {
       const request = fetchParams.request;
       let httpFetchParams = null;
-      let httpRequest = null;
+      let httpRequest2 = null;
       let response = null;
       const httpCache = null;
       const revalidatingFlag = false;
       if (request.window === "no-window" && request.redirect === "error") {
         httpFetchParams = fetchParams;
-        httpRequest = request;
+        httpRequest2 = request;
       } else {
-        httpRequest = cloneRequest(request);
+        httpRequest2 = cloneRequest(request);
         httpFetchParams = { ...fetchParams };
-        httpFetchParams.request = httpRequest;
+        httpFetchParams.request = httpRequest2;
       }
       const includeCredentials = request.credentials === "include" || request.credentials === "same-origin" && request.responseTainting === "basic";
-      const contentLength = httpRequest.body ? httpRequest.body.length : null;
+      const contentLength = httpRequest2.body ? httpRequest2.body.length : null;
       let contentLengthHeaderValue = null;
-      if (httpRequest.body == null && ["POST", "PUT"].includes(httpRequest.method)) {
+      if (httpRequest2.body == null && ["POST", "PUT"].includes(httpRequest2.method)) {
         contentLengthHeaderValue = "0";
       }
       if (contentLength != null) {
         contentLengthHeaderValue = isomorphicEncode(`${contentLength}`);
       }
       if (contentLengthHeaderValue != null) {
-        httpRequest.headersList.append("content-length", contentLengthHeaderValue, true);
+        httpRequest2.headersList.append("content-length", contentLengthHeaderValue, true);
       }
-      if (contentLength != null && httpRequest.keepalive) {
+      if (contentLength != null && httpRequest2.keepalive) {
       }
-      if (httpRequest.referrer instanceof URL) {
-        httpRequest.headersList.append("referer", isomorphicEncode(httpRequest.referrer.href), true);
+      if (httpRequest2.referrer instanceof URL) {
+        httpRequest2.headersList.append("referer", isomorphicEncode(httpRequest2.referrer.href), true);
       }
-      appendRequestOriginHeader(httpRequest);
-      appendFetchMetadata(httpRequest);
-      if (!httpRequest.headersList.contains("user-agent", true)) {
-        httpRequest.headersList.append("user-agent", defaultUserAgent);
+      appendRequestOriginHeader(httpRequest2);
+      appendFetchMetadata(httpRequest2);
+      if (!httpRequest2.headersList.contains("user-agent", true)) {
+        httpRequest2.headersList.append("user-agent", defaultUserAgent);
       }
-      if (httpRequest.cache === "default" && (httpRequest.headersList.contains("if-modified-since", true) || httpRequest.headersList.contains("if-none-match", true) || httpRequest.headersList.contains("if-unmodified-since", true) || httpRequest.headersList.contains("if-match", true) || httpRequest.headersList.contains("if-range", true))) {
-        httpRequest.cache = "no-store";
+      if (httpRequest2.cache === "default" && (httpRequest2.headersList.contains("if-modified-since", true) || httpRequest2.headersList.contains("if-none-match", true) || httpRequest2.headersList.contains("if-unmodified-since", true) || httpRequest2.headersList.contains("if-match", true) || httpRequest2.headersList.contains("if-range", true))) {
+        httpRequest2.cache = "no-store";
       }
-      if (httpRequest.cache === "no-cache" && !httpRequest.preventNoCacheCacheControlHeaderModification && !httpRequest.headersList.contains("cache-control", true)) {
-        httpRequest.headersList.append("cache-control", "max-age=0", true);
+      if (httpRequest2.cache === "no-cache" && !httpRequest2.preventNoCacheCacheControlHeaderModification && !httpRequest2.headersList.contains("cache-control", true)) {
+        httpRequest2.headersList.append("cache-control", "max-age=0", true);
       }
-      if (httpRequest.cache === "no-store" || httpRequest.cache === "reload") {
-        if (!httpRequest.headersList.contains("pragma", true)) {
-          httpRequest.headersList.append("pragma", "no-cache", true);
+      if (httpRequest2.cache === "no-store" || httpRequest2.cache === "reload") {
+        if (!httpRequest2.headersList.contains("pragma", true)) {
+          httpRequest2.headersList.append("pragma", "no-cache", true);
         }
-        if (!httpRequest.headersList.contains("cache-control", true)) {
-          httpRequest.headersList.append("cache-control", "no-cache", true);
+        if (!httpRequest2.headersList.contains("cache-control", true)) {
+          httpRequest2.headersList.append("cache-control", "no-cache", true);
         }
       }
-      if (httpRequest.headersList.contains("range", true)) {
-        httpRequest.headersList.append("accept-encoding", "identity", true);
+      if (httpRequest2.headersList.contains("range", true)) {
+        httpRequest2.headersList.append("accept-encoding", "identity", true);
       }
-      if (!httpRequest.headersList.contains("accept-encoding", true)) {
-        if (urlHasHttpsScheme(requestCurrentURL(httpRequest))) {
-          httpRequest.headersList.append("accept-encoding", "br, gzip, deflate", true);
+      if (!httpRequest2.headersList.contains("accept-encoding", true)) {
+        if (urlHasHttpsScheme(requestCurrentURL(httpRequest2))) {
+          httpRequest2.headersList.append("accept-encoding", "br, gzip, deflate", true);
         } else {
-          httpRequest.headersList.append("accept-encoding", "gzip, deflate", true);
+          httpRequest2.headersList.append("accept-encoding", "gzip, deflate", true);
         }
       }
-      httpRequest.headersList.delete("host", true);
+      httpRequest2.headersList.delete("host", true);
       if (includeCredentials) {
       }
       if (httpCache == null) {
-        httpRequest.cache = "no-store";
+        httpRequest2.cache = "no-store";
       }
-      if (httpRequest.cache !== "no-store" && httpRequest.cache !== "reload") {
+      if (httpRequest2.cache !== "no-store" && httpRequest2.cache !== "reload") {
       }
       if (response == null) {
-        if (httpRequest.cache === "only-if-cached") {
+        if (httpRequest2.cache === "only-if-cached") {
           return makeNetworkError("only if cached");
         }
         const forwardResponse = await httpNetworkFetch(
@@ -13754,7 +13754,7 @@ var require_fetch = __commonJS({
           includeCredentials,
           isNewConnectionFetch
         );
-        if (!safeMethodsSet.has(httpRequest.method) && forwardResponse.status >= 200 && forwardResponse.status <= 399) {
+        if (!safeMethodsSet.has(httpRequest2.method) && forwardResponse.status >= 200 && forwardResponse.status <= 399) {
         }
         if (revalidatingFlag && forwardResponse.status === 304) {
         }
@@ -13762,8 +13762,8 @@ var require_fetch = __commonJS({
           response = forwardResponse;
         }
       }
-      response.urlList = [...httpRequest.urlList];
-      if (httpRequest.headersList.contains("range", true)) {
+      response.urlList = [...httpRequest2.urlList];
+      if (httpRequest2.headersList.contains("range", true)) {
         response.rangeRequested = true;
       }
       response.requestIncludesCredentials = includeCredentials;
@@ -13964,7 +13964,7 @@ var require_fetch = __commonJS({
       function dispatch({ body }) {
         const url2 = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
-        return new Promise((resolve2, reject) => agent.dispatch(
+        return new Promise((resolve3, reject) => agent.dispatch(
           {
             path: url2.pathname + url2.search,
             origin: url2.origin,
@@ -14040,7 +14040,7 @@ var require_fetch = __commonJS({
                 }
               }
               const onError = this.onError.bind(this);
-              resolve2({
+              resolve3({
                 status,
                 statusText,
                 headersList,
@@ -14086,7 +14086,7 @@ var require_fetch = __commonJS({
               for (let i = 0; i < rawHeaders.length; i += 2) {
                 headersList.append(bufferToLowerCasedHeaderName(rawHeaders[i]), rawHeaders[i + 1].toString("latin1"), true);
               }
-              resolve2({
+              resolve3({
                 status,
                 statusText: STATUS_CODES[status],
                 headersList,
@@ -17766,8 +17766,8 @@ var require_util8 = __commonJS({
       return true;
     }
     function delay(ms) {
-      return new Promise((resolve2) => {
-        setTimeout(resolve2, ms).unref();
+      return new Promise((resolve3) => {
+        setTimeout(resolve3, ms).unref();
       });
     }
     module.exports = {
@@ -21412,7 +21412,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve2.call(this, root, ref);
+      let _sch = resolve3.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a2 = root.localRefs) === null || _a2 === void 0 ? void 0 : _a2[ref];
         const { schemaId } = this.opts;
@@ -21439,7 +21439,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve2(root, ref) {
+    function resolve3(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -22015,16 +22015,16 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve2(baseURI, relativeURI, options) {
+    function resolve3(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const resolved = resolveComponent(parse3(baseURI, schemelessOptions), parse3(relativeURI, schemelessOptions), schemelessOptions, true);
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative, options, skipNormalization) {
+    function resolveComponent(base2, relative, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse3(serialize(base, options), options);
+        base2 = parse3(serialize(base2, options), options);
         relative = parse3(serialize(relative, options), options);
       }
       options = options || {};
@@ -22044,32 +22044,32 @@ var require_fast_uri = __commonJS({
           target.query = relative.query;
         } else {
           if (!relative.path) {
-            target.path = base.path;
+            target.path = base2.path;
             if (relative.query !== void 0) {
               target.query = relative.query;
             } else {
-              target.query = base.query;
+              target.query = base2.query;
             }
           } else {
             if (relative.path[0] === "/") {
               target.path = removeDotSegments(relative.path);
             } else {
-              if ((base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0) && !base.path) {
+              if ((base2.userinfo !== void 0 || base2.host !== void 0 || base2.port !== void 0) && !base2.path) {
                 target.path = "/" + relative.path;
-              } else if (!base.path) {
+              } else if (!base2.path) {
                 target.path = relative.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative.path;
+                target.path = base2.path.slice(0, base2.path.lastIndexOf("/") + 1) + relative.path;
               }
               target.path = removeDotSegments(target.path);
             }
             target.query = relative.query;
           }
-          target.userinfo = base.userinfo;
-          target.host = base.host;
-          target.port = base.port;
+          target.userinfo = base2.userinfo;
+          target.host = base2.host;
+          target.port = base2.port;
         }
-        target.scheme = base.scheme;
+        target.scheme = base2.scheme;
       }
       target.fragment = relative.fragment;
       return target;
@@ -22243,7 +22243,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve2,
+      resolve: resolve3,
       resolveComponent,
       equal,
       serialize,
@@ -25232,6 +25232,9 @@ var require_dist = __commonJS({
   }
 });
 
+// src/exec.mjs
+import { fileURLToPath } from "node:url";
+
 // ../agent-index-filesystem/src/env.js
 var import_undici = __toESM(require_undici(), 1);
 import { existsSync } from "node:fs";
@@ -25243,6 +25246,20 @@ var KNOWN_CA_PATHS = [
   "/etc/pki/ca-trust/source/anchors/mitm-proxy-ca.crt"
 ];
 var _initialized = false;
+function isSandboxedEnv(env = process.env, cwd = process.cwd()) {
+  const explicit = env.AIFS_SANDBOXED;
+  if (explicit === "1" || /^true$/i.test(explicit || ""))
+    return true;
+  if (explicit === "0" || /^false$/i.test(explicit || ""))
+    return false;
+  if (env.COWORK === "1" || env.COWORK_SESSION)
+    return true;
+  if (env.CI === "true" || env.CI === "1")
+    return true;
+  if (typeof cwd === "string" && cwd.startsWith("/sessions/"))
+    return true;
+  return false;
+}
 function initEnvironment() {
   if (_initialized)
     return;
@@ -28892,23 +28909,23 @@ var ZodEffects = class extends ZodType {
     }
     if (effect.type === "transform") {
       if (ctx.common.async === false) {
-        const base = this._def.schema._parseSync({
+        const base2 = this._def.schema._parseSync({
           data: ctx.data,
           path: ctx.path,
           parent: ctx
         });
-        if (!isValid(base))
+        if (!isValid(base2))
           return INVALID;
-        const result = effect.transform(base.value, checkCtx);
+        const result = effect.transform(base2.value, checkCtx);
         if (result instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
         }
         return { status: status.value, value: result };
       } else {
-        return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
-          if (!isValid(base))
+        return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base2) => {
+          if (!isValid(base2))
             return INVALID;
-          return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
+          return Promise.resolve(effect.transform(base2.value, checkCtx)).then((result) => ({
             status: status.value,
             value: result
           }));
@@ -37571,21 +37588,80 @@ var AuthFailedError = class extends AifsError {
   }
 };
 var BackendError = class extends AifsError {
-  constructor(message, originalError) {
+  /**
+   * @param details (2.4.0) merged into the response after originalMessage, so a
+   *   `reason` (rate limit, quota, file limit) reaches the caller.
+   */
+  constructor(message, originalError, details = {}) {
     super("BACKEND_ERROR", message, {
-      originalMessage: originalError?.message
+      originalMessage: originalError?.message,
+      ...details || {}
     });
   }
 };
 var RevisionConflictError = class extends AifsError {
-  constructor(path, expectedRevision, actualRevision) {
+  /**
+   * @param extra (2.4.0) merged into details after the three existing fields:
+   *   stage ('before_write' | 'after_write' | 'verify'), reason, and the restore
+   *   fields of the gdrive after-write check. extra.message, when given, replaces
+   *   the default message and is not copied into details.
+   */
+  constructor(path, expectedRevision, actualRevision, extra = {}) {
+    const { message, ...rest } = extra || {};
     super(
       "REVISION_CONFLICT",
-      `Revision mismatch at path: ${path}. Re-read, re-apply changes, and retry.`,
-      { path, expected_revision: expectedRevision, actual_revision: actualRevision }
+      message || `Revision mismatch at path: ${path}. Re-read, re-apply changes, and retry.`,
+      { path, expected_revision: expectedRevision, actual_revision: actualRevision, ...rest }
     );
   }
 };
+var CreateDeniedError = class extends AccessDeniedError {
+  constructor(folder, path) {
+    super(path, "create");
+    this.message = `You don't have permission to create files in ${folder}.`;
+    this.details = { path, folder, action: "create" };
+  }
+};
+var RATE_LIMIT_403 = /* @__PURE__ */ new Set([
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+  "activityRateLimitExceeded",
+  "sharingRateLimitExceeded"
+]);
+var QUOTA_403 = /* @__PURE__ */ new Set([
+  "storageQuotaExceeded",
+  "teamDriveFileLimitExceeded",
+  "numChildrenInNonRootLimitExceeded",
+  "dailyLimitExceeded",
+  "quotaLimitReached"
+]);
+function errorReason(err) {
+  const str = (v) => typeof v === "string" && v ? v : void 0;
+  return str(err?.errors?.[0]?.reason) ?? str(err?.response?.data?.error?.errors?.[0]?.reason) ?? str(err?.body?.error?.code) ?? str(err?.response?.data?.error?.code);
+}
+function classify403(err) {
+  const reason = errorReason(err);
+  if (reason && RATE_LIMIT_403.has(reason))
+    return "rate_limit";
+  if (reason && QUOTA_403.has(reason))
+    return "quota";
+  return "permission";
+}
+function responseForUnknownError(err, attemptedPath) {
+  const message = err?.message ?? String(err);
+  const status = err?.status ?? err?.response?.status ?? (Number.isInteger(err?.code) ? err.code : void 0);
+  const withPath = attemptedPath ? { path: attemptedPath } : {};
+  if (status === 403) {
+    if (classify403(err) === "permission") {
+      return { error: "ACCESS_DENIED", message: `Permission denied: ${message}`, ...withPath };
+    }
+    return { error: "BACKEND_ERROR", message, reason: errorReason(err) ?? null, ...withPath };
+  }
+  if (status === 401) {
+    return { error: "NOT_AUTHENTICATED", reason: "expired", needs_auth: true, message };
+  }
+  return { error: "BACKEND_ERROR", message, ...withPath };
+}
 var InvalidSubjectError = class extends AifsError {
   constructor(subject, reason = "unknown") {
     super(
@@ -37628,9 +37704,1441 @@ var NotProvisionedError = class extends AifsError {
   }
 };
 
-// ../agent-index-filesystem/src/org-map.js
-import { readFile as readFile2, writeFile, rename, mkdir } from "node:fs/promises";
+// ../agent-index-filesystem/src/sign-in.js
+import { createServer, request as httpRequest } from "node:http";
+import { spawn } from "node:child_process";
+import { randomBytes, createHash as createHash2 } from "node:crypto";
+import { resolve as resolve2, dirname as dirname3, join as join2 } from "node:path";
+import { writeFileSync, appendFileSync, mkdirSync } from "node:fs";
+
+// ../agent-index-filesystem/src/states-match.js
+import { timingSafeEqual } from "node:crypto";
+function statesMatch(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || !a || !b)
+    return false;
+  const x = Buffer.from(a, "utf8");
+  const y = Buffer.from(b, "utf8");
+  if (x.length !== y.length)
+    return false;
+  return timingSafeEqual(x, y);
+}
+
+// ../agent-index-filesystem/src/session-state.js
+import { readFile as readFile2, writeFile, rename, mkdir, unlink } from "node:fs/promises";
+import { existsSync as existsSync2, readFileSync as readFileSync2, readdirSync } from "node:fs";
 import { join, dirname as dirname2 } from "node:path";
+import { createHash } from "node:crypto";
+var PENDING_AUTH_FILENAME = "pending-auth.json";
+var IDENTITY_FILENAME = "identity.json";
+var PENDING_AUTH_MAX_AGE_MS = 10 * 60 * 1e3;
+var PENDING_AUTH_SCHEMA = 2;
+async function writeAtomicResult(path, data) {
+  const tmp = `${path}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    await mkdir(dirname2(path), { recursive: true });
+    await writeFile(tmp, JSON.stringify(data), "utf-8");
+    await rename(tmp, path);
+    return { ok: true, error: null };
+  } catch (error2) {
+    try {
+      await unlink(tmp);
+    } catch {
+    }
+    return { ok: false, error: error2 };
+  }
+}
+async function writeAtomic(path, data) {
+  return (await writeAtomicResult(path, data)).ok;
+}
+async function readJson(path) {
+  try {
+    return JSON.parse(await readFile2(path, "utf-8"));
+  } catch {
+    return null;
+  }
+}
+async function readPendingAuth(credentialStore, now = Date.now()) {
+  const p = await readPendingAuthAny(credentialStore);
+  if (!p || p.schema !== PENDING_AUTH_SCHEMA || p.status !== "pending")
+    return null;
+  if (typeof p.state !== "string" || typeof p.created !== "number")
+    return null;
+  if (now - p.created >= PENDING_AUTH_MAX_AGE_MS)
+    return null;
+  return p;
+}
+async function readPendingAuthAny(credentialStore) {
+  if (!credentialStore)
+    return null;
+  const p = await readJson(join(credentialStore, PENDING_AUTH_FILENAME));
+  return p && typeof p === "object" && !Array.isArray(p) ? p : null;
+}
+async function writePendingAuthResult(credentialStore, record2, now = Date.now()) {
+  if (!credentialStore || !record2 || typeof record2 !== "object") {
+    return { ok: false, error: new Error("no credential store or record") };
+  }
+  const data = typeof record2.created === "number" ? record2 : { ...record2, created: now };
+  return writeAtomicResult(join(credentialStore, PENDING_AUTH_FILENAME), data);
+}
+async function updatePendingAuth(credentialStore, patch, expect = null) {
+  const cur = await readPendingAuthAny(credentialStore);
+  if (!cur)
+    return null;
+  if (expect) {
+    if (expect.state !== void 0 && cur.state !== expect.state)
+      return null;
+    if (expect.status !== void 0 && cur.status !== expect.status)
+      return null;
+  }
+  const merged = { ...cur, ...patch };
+  return await writeAtomic(join(credentialStore, PENDING_AUTH_FILENAME), merged) ? merged : null;
+}
+async function clearPendingAuth(credentialStore) {
+  const path = join(credentialStore, PENDING_AUTH_FILENAME);
+  try {
+    await unlink(path);
+  } catch {
+    await writeAtomic(path, { created: 0 });
+  }
+}
+async function writeIdentity(credentialStore, email3) {
+  if (typeof email3 !== "string" || !email3.includes("@"))
+    return false;
+  return writeAtomic(join(credentialStore, IDENTITY_FILENAME), { email: email3.toLowerCase(), saved: (/* @__PURE__ */ new Date()).toISOString() });
+}
+async function readIdentity(credentialStore) {
+  const d = await readJson(join(credentialStore, IDENTITY_FILENAME));
+  return d && typeof d.email === "string" ? d.email : null;
+}
+function memberHash(email3, length = 16) {
+  return createHash("sha256").update(String(email3).toLowerCase()).digest("hex").slice(0, length);
+}
+var TRANSIENT_AUTH_REASONS = /* @__PURE__ */ new Set([
+  "credential_lock_busy",
+  "network_error",
+  "tls_or_proxy_error",
+  "credential_write_failed"
+]);
+function isTransientAuth({ authenticated, needsAuth, authReason } = {}) {
+  if (authenticated)
+    return false;
+  if (needsAuth === false)
+    return true;
+  return needsAuth === void 0 && TRANSIENT_AUTH_REASONS.has(authReason);
+}
+function localWorkspaces(installDir, membersRoot = "members") {
+  try {
+    const root = join(installDir, membersRoot);
+    if (!existsSync2(root))
+      return [];
+    return readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync2(join(root, e.name, "member-index.json"))).map((e) => e.name).sort();
+  } catch {
+    return [];
+  }
+}
+function bootstrapState({ configPath, authenticated, email: email3, needsAuth, authReason }) {
+  try {
+    if (!configPath || !existsSync2(configPath)) {
+      return { bootstrap: "needs_setup", reason: "no_agent_index_json" };
+    }
+    let cfg = {};
+    try {
+      cfg = JSON.parse(readFileSync2(configPath, "utf-8"));
+    } catch {
+    }
+    if (!cfg?.remote_filesystem?.backend) {
+      return { bootstrap: "needs_setup", reason: "no_backend_configured" };
+    }
+    const transient = isTransientAuth({ authenticated, needsAuth, authReason });
+    const withReason = (r) => transient ? { ...r, auth_reason: authReason || "needs_auth_false" } : r;
+    if (!authenticated && !transient)
+      return { bootstrap: "needs_auth", reason: "not_signed_in" };
+    if (!email3 || email3 === "unknown")
+      return withReason({ bootstrap: "needs_auth", reason: "identity_unknown" });
+    const length = Number(cfg?.identity_resolution?.hash_length) || 16;
+    const hash2 = memberHash(email3, length);
+    const installDir = dirname2(configPath);
+    const membersRoot = typeof cfg?.local?.members_root === "string" && cfg.local.members_root || "members";
+    if (existsSync2(join(installDir, membersRoot, hash2, "member-index.json"))) {
+      return withReason({ bootstrap: "ready", member_hash: hash2 });
+    }
+    const workspaces = localWorkspaces(installDir, membersRoot);
+    if (workspaces.length === 0) {
+      return withReason({ bootstrap: "needs_setup", reason: "no_member_workspace", member_hash: hash2 });
+    }
+    if (workspaces.length === 1) {
+      return withReason({
+        bootstrap: "ready",
+        member_hash: workspaces[0],
+        identity_match: false,
+        reason: "signed_in_account_differs",
+        signed_in_hash: hash2
+      });
+    }
+    return withReason({
+      bootstrap: "ready",
+      member_hash: null,
+      identity_match: false,
+      reason: "several_workspaces",
+      signed_in_hash: hash2,
+      local_member_hashes: workspaces
+    });
+  } catch (err) {
+    return { bootstrap: "needs_setup", reason: `check_failed:${err?.message || "error"}` };
+  }
+}
+async function authStatusResponse({ status, credentialStore, configPath }) {
+  const s = status && typeof status === "object" ? status : {};
+  let email3 = s.user_identity && s.user_identity !== "unknown" ? s.user_identity : null;
+  let saved = null;
+  if (email3 && credentialStore)
+    await writeIdentity(credentialStore, email3);
+  if (!email3 && credentialStore) {
+    saved = await readIdentity(credentialStore);
+    email3 = saved;
+  }
+  const b = bootstrapState({
+    configPath,
+    authenticated: !!s.authenticated,
+    email: email3,
+    needsAuth: s.needs_auth,
+    authReason: s.reason
+  });
+  return {
+    ...s,
+    bootstrap: b.bootstrap,
+    ...b.member_hash !== void 0 ? { member_hash: b.member_hash } : {},
+    ...b.reason ? { bootstrap_reason: b.reason } : {},
+    // finding 108: the signed-in account isn't always the agent-index email
+    ...b.identity_match === false ? { identity_match: false, signed_in_hash: b.signed_in_hash } : {},
+    ...b.local_member_hashes ? { local_member_hashes: b.local_member_hashes } : {},
+    ...b.auth_reason ? { auth_reason: b.auth_reason } : {},
+    ...!s.authenticated && saved ? { saved_identity: saved } : {}
+  };
+}
+
+// ../agent-index-filesystem/src/sign-in.js
+var AUTH_PORT = 3939;
+var LISTENER_FLAG = "--aifs-auth-listener";
+var LISTENER_NAME = "aifs-signin";
+var STATUS_PATH = "/aifs-listener-status";
+var STOP_PATH = "/aifs-listener-stop";
+var STOP_HEADER = "x-aifs-stop";
+var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function newState() {
+  return randomBytes(32).toString("base64url");
+}
+function newStopToken() {
+  return randomBytes(24).toString("base64url");
+}
+function installKeyFor(credentialStore) {
+  return createHash2("sha256").update(resolve2(String(credentialStore))).digest("hex").slice(0, 16);
+}
+function stateDigest(state) {
+  return createHash2("sha256").update(String(state ?? "")).digest("hex").slice(0, 16);
+}
+function parseRedirect(input) {
+  const none = { code: null, state: null, error: null };
+  if (typeof input !== "string" || !input.trim())
+    return { kind: "empty", ...none };
+  let s = input.trim();
+  if (/^(localhost|127\.0\.0\.1)([:/?]|$)/i.test(s))
+    s = `http://${s}`;
+  let params = null;
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      params = new URL(s).searchParams;
+    } catch {
+      params = null;
+    }
+  }
+  if (!params && /[?&=]/.test(s) && !/\s/.test(s)) {
+    const q = s.includes("?") ? s.slice(s.indexOf("?") + 1) : s;
+    try {
+      params = new URLSearchParams(q.split("#")[0]);
+    } catch {
+      params = null;
+    }
+  }
+  const code = params?.get("code") || null;
+  const state = params?.get("state") || null;
+  const error2 = params?.get("error") || null;
+  if (code && state)
+    return { kind: "url", code, state, error: error2 };
+  if (error2 && state)
+    return { kind: "provider_error", code, state, error: error2 };
+  return { kind: "code_only", code, state, error: error2 };
+}
+function providerOf(adapter) {
+  const p = adapter?.signInProvider || {};
+  return {
+    backend: p.backend || "unknown",
+    service: p.service || "your file storage",
+    account: p.account || "your"
+  };
+}
+function firstSentence(text) {
+  const s = String(text ?? "").trim();
+  const m = s.match(/^.*?[.!?](\s|$)/);
+  const one = (m ? m[0] : s).trim();
+  return one.length > 120 ? `${one.slice(0, 117)}...` : one;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+}
+function page(title, body) {
+  return '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + `</title></head><body style="font-family: system-ui; max-width: 500px; margin: 80px auto; text-align: center;">
+<h2>${escapeHtml(title)}</h2>
+<p>${escapeHtml(body)}</p>
+</body></html>`;
+}
+var PASTE_HOW = "copy the whole address from your browser's address bar and paste it here";
+var MESSAGES = Object.freeze({
+  M8: (p, url2) => `Open this link and sign in with your ${p.account} account: ${url2}. Afterwards your browser opens a \`localhost\` page that won't load; that's expected. Copy the whole address from your browser's address bar (it starts with \`http://localhost:3939/\`) and paste it here.`,
+  M9: (p, url2) => `Open this link and sign in: ${url2}. I'll pick up the sign-in as soon as you finish; there's no need to paste anything back.`,
+  M10: (p, url2) => `A sign-in is already waiting for you; this is the same link: ${url2}. Open it and sign in; I'll pick it up when you finish, no need to paste anything back. (To start over with a different account, ask me to start a fresh sign-in.)`,
+  M10p: (p, url2) => `A sign-in is already waiting for you; this is the same link: ${url2}. Open it, sign in, then ${PASTE_HOW}. (To start over with a different account, ask me to start a fresh sign-in.)`,
+  M11: (p, url2) => `I haven't received your sign-in yet. If you've finished signing in, copy the whole address from your browser's address bar (it starts with \`http://localhost:3939/\`) and paste it here; otherwise open the link and sign in: ${url2}.`,
+  M12: (p, url2) => `Another sign-in is already waiting on this computer (perhaps for another org), so I can't pick this one up automatically. Open this link and sign in: ${url2}. When you've signed in, copy the whole address from the page the browser opens (whatever that page shows, even an error or a note about another sign-in) and paste it here.`,
+  M13a: (p, url2, flow) => `That sign-in address doesn't match the sign-in I started (it's from an earlier attempt or another computer), so I didn't use it. Your sign-in is still waiting: open this link, sign in, and then ${flow === "loopback" ? "I'll pick it up when you finish" : PASTE_HOW}. ${url2}`,
+  M13b: () => "That sign-in address doesn't match a sign-in in progress here (it's from an earlier attempt, one that expired, or another computer), so I didn't use it.",
+  M14: () => "That looks like just the sign-in code. I need the whole address from your browser's address bar (it starts with `http://localhost:3939/`), because it also carries a check that this is the sign-in I started. Please copy the full address and paste it here; your sign-in is still waiting, no need to start again.",
+  M14short: () => "That looks like just the sign-in code. I need the whole address from your browser's address bar (it starts with `http://localhost:3939/`), because it also carries a check that this is the sign-in I started.",
+  M15: (p, email3) => `You're signed in to ${p.service} as ${email3}.`,
+  M16: (p, url2, error2) => `${p.account} didn't complete the sign-in (${error2}). Your sign-in link still works: open it and try again: ${url2}`,
+  M17: (p, url2) => `That sign-in code had expired or was already used. Open the same link again, sign in, and paste the new address: ${url2}`,
+  M18: (p, detail) => `I couldn't start the sign-in because I couldn't save it on this computer (${detail}). Check the agent-index folder isn't read-only or full, then ask me to try again.`,
+  M20: (p, url2) => `I don't have a sign-in address to check yet. When you've signed in, copy the whole address from your browser's address bar (it starts with \`http://localhost:3939/\`) and paste it here. Your sign-in is still waiting: ${url2}`,
+  M21: () => "There's no sign-in in progress on this computer (it may have expired after 10 minutes), so I'll start a new one."
+});
+var PAGES = Object.freeze({
+  P1: () => page("Signed in", "agent-index has saved your sign-in on this computer. You can close this tab and go back to your agent session."),
+  P2: () => page("Different sign-in", "This sign-in reply was for a different sign-in attempt. If you started this sign-in in another agent session, copy this page's address and paste it there."),
+  P3: (p, error2) => page("Sign-in didn't complete", `${p.account} returned: ${error2}. Go back to your agent session; the same sign-in link still works.`),
+  P4: (message) => page("Sign-in didn't complete", `${String(message).replace(/[.\s]+$/, "")}. Go back to your agent session; it can give you the link again.`)
+});
+var AGENT = Object.freeze({
+  paste: 'Show member_message. When the member pastes, call aifs_authenticate with action:"complete" and auth_code set to exactly what they pasted. Do not call start again.',
+  loopback: `Show member_message. When the member says they've signed in, call action:"complete" with no auth_code (it waits up to 20 s). If they paste an address instead, pass it as auth_code.`,
+  kept: "Show member_message. The sign-in is still waiting (pending_kept: true): do not call start; wait for the member to paste again.",
+  notKept: "Show member_message. Nothing is waiting (pending_kept: false): call start without force and show its link."
+});
+function refusal(reason, message, { pendingKept, authUrl, retryable, memberMessage, extra } = {}) {
+  return new AuthFailedError(message, {
+    reason,
+    pending_kept: !!pendingKept,
+    ...pendingKept && authUrl ? { auth_url: authUrl } : {},
+    ...retryable !== void 0 ? { retryable } : {},
+    ...memberMessage ? { member_message: memberMessage } : {},
+    ...extra || {}
+  });
+}
+function httpCall({ port, method = "GET", path, headers = {}, timeoutMs = 500 }) {
+  return new Promise((done) => {
+    let settled = false;
+    const finish = (v) => {
+      if (!settled) {
+        settled = true;
+        done(v);
+      }
+    };
+    let req;
+    try {
+      req = httpRequest({
+        host: "127.0.0.1",
+        port,
+        method,
+        path,
+        agent: false,
+        headers: { Connection: "close", ...headers }
+      }, (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => finish({ ok: true, status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+        res.on("error", (error2) => finish({ ok: false, error: error2 }));
+      });
+    } catch (error2) {
+      finish({ ok: false, error: error2 });
+      return;
+    }
+    req.setTimeout(timeoutMs, () => req.destroy(Object.assign(new Error("probe timed out"), { code: "PROBE_TIMEOUT" })));
+    req.on("error", (error2) => finish({ ok: false, error: error2 }));
+    req.end();
+  });
+}
+async function probeListener(port, { installKey, state } = {}) {
+  const r = await httpCall({ port, path: STATUS_PATH });
+  if (!r.ok) {
+    return { status: r.error?.code === "ECONNREFUSED" ? "free" : "held", info: null };
+  }
+  let info = null;
+  try {
+    info = JSON.parse(r.body);
+  } catch {
+    info = null;
+  }
+  if (r.status === 200 && info && info.listener === LISTENER_NAME && info.install_key === installKey && state && info.state_digest === stateDigest(state)) {
+    return { status: "ours", info };
+  }
+  return { status: "held", info };
+}
+async function waitForProbe(port, opts, want, waitMs, stepMs = 100, abort = () => false) {
+  const until = Date.now() + waitMs;
+  let last = await probeListener(port, opts);
+  while (last.status !== want && Date.now() < until && !abort()) {
+    await sleep(stepMs);
+    last = await probeListener(port, opts);
+  }
+  return last;
+}
+function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+async function stopListener(record2, { credentialStore, installKey } = {}) {
+  const l = record2?.listener;
+  if (!l)
+    return true;
+  const port = l.port ?? AUTH_PORT;
+  const key = installKey ?? record2.install_key ?? (credentialStore ? installKeyFor(credentialStore) : null);
+  if (l.stop_token) {
+    await httpCall({ port, method: "POST", path: STOP_PATH, headers: { "X-Aifs-Stop": l.stop_token } });
+  }
+  let p = await waitForProbe(port, { installKey: key }, "free", 2e3);
+  if (p.status === "free")
+    return true;
+  const info = p.info;
+  if (info && info.listener === LISTENER_NAME && info.install_key === key && Number.isInteger(l.pid) && info.pid === l.pid && processAlive(l.pid)) {
+    try {
+      process.kill(l.pid);
+    } catch {
+    }
+    p = await waitForProbe(port, { installKey: key }, "free", 2e3);
+  }
+  return p.status === "free";
+}
+function spawnListener(listenerEntry) {
+  const env = { ...process.env };
+  if (env.AIFS_CONFIG_PATH)
+    env.AIFS_CONFIG_PATH = resolve2(env.AIFS_CONFIG_PATH);
+  try {
+    const child = spawn(process.execPath, ["--no-deprecation", "--no-warnings", listenerEntry, LISTENER_FLAG], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      env
+    });
+    child.on("error", () => {
+      child._aifsExited = true;
+    });
+    child.on("exit", () => {
+      child._aifsExited = true;
+    });
+    child.unref();
+    return child;
+  } catch {
+    return null;
+  }
+}
+async function launchListener({ listenerEntry, port, installKey, record: record2, waitMs }) {
+  const child = spawnListener(listenerEntry);
+  if (!child)
+    return null;
+  const p = await waitForProbe(port, { installKey, state: record2.state }, "ours", waitMs, 100, () => child._aifsExited === true);
+  if (p.status === "ours")
+    return Number.isInteger(p.info?.pid) ? p.info.pid : child.pid ?? null;
+  if (child.pid && !child._aifsExited) {
+    try {
+      process.kill(child.pid);
+    } catch {
+    }
+  }
+  return null;
+}
+function startResponse(provider, record2, { reused, flow, portBusy = false, listenerFailed = false }) {
+  const url2 = record2.link;
+  if (portBusy) {
+    return {
+      status: "awaiting_code",
+      flow: "paste",
+      auth_url: url2,
+      reused: !!reused,
+      port_busy: true,
+      message: `Port ${record2.listener?.port ?? AUTH_PORT} is held by another program, so this sign-in uses the paste flow. ${AGENT.paste}`,
+      member_message: MESSAGES.M12(provider, url2)
+    };
+  }
+  if (flow === "loopback") {
+    return {
+      status: "awaiting_callback",
+      flow: "loopback",
+      auth_url: url2,
+      reused: !!reused,
+      message: AGENT.loopback,
+      member_message: reused ? MESSAGES.M10(provider, url2) : MESSAGES.M9(provider, url2)
+    };
+  }
+  return {
+    status: "awaiting_code",
+    flow: "paste",
+    auth_url: url2,
+    reused: !!reused,
+    message: listenerFailed ? `The sign-in listener couldn't start on this computer, so this sign-in uses the paste flow. ${AGENT.paste}` : AGENT.paste,
+    member_message: reused ? MESSAGES.M10p(provider, url2) : MESSAGES.M8(provider, url2)
+  };
+}
+function authenticatedResponse(provider, email3) {
+  const who = email3 || "unknown";
+  return {
+    status: "authenticated",
+    user_identity: who,
+    message: `Signed in to ${provider.service} as ${who}. Show member_message.`,
+    member_message: MESSAGES.M15(provider, who)
+  };
+}
+async function startSignIn({
+  adapter,
+  credentialStore,
+  force = false,
+  port = AUTH_PORT,
+  now = Date.now(),
+  listenerEntry = null,
+  spawnWaitMs = 3e3
+} = {}) {
+  const provider = providerOf(adapter);
+  const installKey = installKeyFor(credentialStore);
+  const pasteOnly = isSandboxedEnv() || !listenerEntry;
+  if (!force) {
+    const p = await readPendingAuth(credentialStore, now);
+    const s = p ? await adapter.signInSecrets(p) : null;
+    if (p && s && s.state && s.code_verifier) {
+      if (p.flow === "paste" || pasteOnly) {
+        return startResponse(provider, p, { reused: true, flow: "paste" });
+      }
+      const probe2 = await probeListener(port, { installKey, state: p.state });
+      if (probe2.status === "ours")
+        return startResponse(provider, p, { reused: true, flow: "loopback" });
+      if (probe2.status === "free") {
+        const listener2 = { pid: null, stop_token: newStopToken(), started: now, port };
+        const withListener2 = await updatePendingAuth(credentialStore, { listener: listener2 });
+        const pid2 = withListener2 ? await launchListener({ listenerEntry, port, installKey, record: withListener2, waitMs: spawnWaitMs }) : null;
+        if (pid2) {
+          const rec3 = await updatePendingAuth(credentialStore, { flow: "loopback", listener: { ...listener2, pid: pid2 } });
+          return startResponse(provider, rec3 || p, { reused: true, flow: "loopback" });
+        }
+        const rec2 = await updatePendingAuth(credentialStore, { flow: "paste", listener: null });
+        return startResponse(provider, rec2 || p, { reused: true, flow: "paste", listenerFailed: true });
+      }
+      const rec = await updatePendingAuth(credentialStore, { flow: "paste", listener: null });
+      return startResponse(provider, { ...rec || p, listener: { port } }, { reused: true, flow: "paste", portBusy: true });
+    }
+  }
+  const old = await readPendingAuthAny(credentialStore);
+  if (old?.listener)
+    await stopListener(old, { installKey });
+  if (force)
+    await adapter.clearSignInSecrets();
+  const made = await adapter.createSignIn({ fresh: true, state: newState() });
+  const record2 = {
+    schema: PENDING_AUTH_SCHEMA,
+    backend: provider.backend,
+    status: "pending",
+    created: now,
+    link: made.auth_url,
+    state: made.state,
+    ...made.code_verifier ? { code_verifier: made.code_verifier } : {},
+    flow: "paste",
+    listener: null,
+    install_key: installKey,
+    user_identity: null,
+    error: null
+  };
+  const saved = await writePendingAuthResult(credentialStore, record2, now);
+  if (!saved.ok) {
+    await adapter.clearSignInSecrets();
+    const detail = firstSentence(saved.error?.message || "the credential folder could not be written");
+    throw refusal(
+      "pending_not_saved",
+      `Could not save the sign-in in progress in the credential folder (${detail}). Show member_message; nothing is waiting.`,
+      { pendingKept: false, retryable: true, memberMessage: MESSAGES.M18(provider, detail) }
+    );
+  }
+  if (pasteOnly)
+    return startResponse(provider, record2, { reused: false, flow: "paste" });
+  const probe = await probeListener(port, { installKey, state: record2.state });
+  if (probe.status !== "free") {
+    return startResponse(provider, { ...record2, listener: { port } }, { reused: false, flow: "paste", portBusy: true });
+  }
+  const listener = { pid: null, stop_token: newStopToken(), started: now, port };
+  const withListener = await updatePendingAuth(credentialStore, { listener });
+  const pid = withListener ? await launchListener({ listenerEntry, port, installKey, record: withListener, waitMs: spawnWaitMs }) : null;
+  if (pid) {
+    const rec = await updatePendingAuth(credentialStore, { flow: "loopback", listener: { ...listener, pid } });
+    return startResponse(provider, rec || record2, { reused: false, flow: "loopback" });
+  }
+  await updatePendingAuth(credentialStore, { listener: null });
+  return startResponse(provider, record2, { reused: false, flow: "paste", listenerFailed: true });
+}
+function isLive(r, now) {
+  return !!r && r.schema === PENDING_AUTH_SCHEMA && typeof r.created === "number" && now - r.created < PENDING_AUTH_MAX_AGE_MS;
+}
+async function finishCompleted({ adapter, credentialStore, provider, record: record2 }) {
+  await adapter.clearSignInSecrets();
+  await clearPendingAuth(credentialStore);
+  return authenticatedResponse(provider, record2.user_identity);
+}
+function providerErrorRefusal(provider, record2, error2) {
+  return refusal(
+    "provider_error",
+    `The sign-in provider returned an error (${error2}). ${AGENT.kept}`,
+    { pendingKept: true, authUrl: record2.link, memberMessage: MESSAGES.M16(provider, record2.link, error2), extra: { provider_error: error2 } }
+  );
+}
+function mismatchNotKept(provider) {
+  return refusal(
+    "state_mismatch",
+    `The pasted address doesn't belong to a sign-in in progress here; nothing was exchanged. ${AGENT.notKept}`,
+    { pendingKept: false, memberMessage: MESSAGES.M13b(provider) }
+  );
+}
+function mismatchKept(provider, record2) {
+  return refusal(
+    "state_mismatch",
+    `The pasted address is for another sign-in attempt; nothing was exchanged. ${AGENT.kept}`,
+    { pendingKept: true, authUrl: record2.link, memberMessage: MESSAGES.M13a(provider, record2.link, record2.flow) }
+  );
+}
+async function completeSignIn({
+  adapter,
+  credentialStore,
+  auth_code,
+  waitMs = 2e4,
+  now = Date.now(),
+  pollMs = 500
+} = {}) {
+  const provider = providerOf(adapter);
+  let r = await readPendingAuthAny(credentialStore);
+  const live = isLive(r, now);
+  const parsed = parseRedirect(auth_code);
+  if (parsed.kind === "empty") {
+    if (r?.status === "completed")
+      return finishCompleted({ adapter, credentialStore, provider, record: r });
+    if (live && r.status === "failed") {
+      await updatePendingAuth(credentialStore, { status: "pending", error: null }, { state: r.state, status: "failed" });
+      throw providerErrorRefusal(provider, r, r.error || "error");
+    }
+    if (live && r.status === "pending" && r.flow === "loopback") {
+      const until = Date.now() + waitMs;
+      while (Date.now() < until) {
+        await sleep(Math.min(pollMs, Math.max(0, until - Date.now())));
+        const cur = await readPendingAuthAny(credentialStore);
+        if (!cur || !statesMatch(cur.state, r.state)) {
+          r = null;
+          break;
+        }
+        if (cur.status === "completed")
+          return finishCompleted({ adapter, credentialStore, provider, record: cur });
+        if (cur.status === "failed") {
+          await updatePendingAuth(credentialStore, { status: "pending", error: null }, { state: cur.state, status: "failed" });
+          throw providerErrorRefusal(provider, cur, cur.error || "error");
+        }
+      }
+      if (r) {
+        return {
+          status: "awaiting_callback",
+          flow: "loopback",
+          auth_url: r.link,
+          waited: true,
+          message: "No sign-in received yet. Show member_message. If the member pastes an address, call complete with it as auth_code; if they say they've signed in, call complete with no auth_code again.",
+          member_message: MESSAGES.M11(provider, r.link)
+        };
+      }
+    } else if (live && r.status === "pending") {
+      throw refusal(
+        "code_missing",
+        `No authorization code provided: nothing was pasted. ${AGENT.kept}`,
+        { pendingKept: true, authUrl: r.link, memberMessage: MESSAGES.M20(provider, r.link) }
+      );
+    }
+    throw refusal(
+      "no_pending_sign_in",
+      `There is no sign-in in progress here. ${AGENT.notKept}`,
+      { pendingKept: false, memberMessage: MESSAGES.M21(provider) }
+    );
+  }
+  if (parsed.kind === "code_only") {
+    if (r?.status === "completed")
+      return finishCompleted({ adapter, credentialStore, provider, record: r });
+    const kept = !!(live && (r.status === "pending" || r.status === "failed"));
+    throw refusal(
+      "whole_url_required",
+      `Only a code was pasted; the whole redirected address (with code and state) is needed. Nothing was exchanged. ${kept ? AGENT.kept : AGENT.notKept}`,
+      {
+        pendingKept: kept,
+        authUrl: kept ? r.link : null,
+        retryable: true,
+        memberMessage: kept ? MESSAGES.M14(provider) : MESSAGES.M14short(provider)
+      }
+    );
+  }
+  const waiting = live && (r.status === "pending" || r.status === "failed");
+  if (parsed.kind === "provider_error") {
+    if (waiting && statesMatch(parsed.state, r.state)) {
+      if (r.status === "failed")
+        await updatePendingAuth(credentialStore, { status: "pending", error: null }, { state: r.state, status: "failed" });
+      throw providerErrorRefusal(provider, r, parsed.error);
+    }
+    if (!waiting)
+      throw mismatchNotKept(provider);
+    const s2 = await adapter.signInSecrets(r);
+    throw s2 ? mismatchKept(provider, r) : mismatchNotKept(provider);
+  }
+  if (r?.status === "completed" && statesMatch(parsed.state, r.state)) {
+    return finishCompleted({ adapter, credentialStore, provider, record: r });
+  }
+  if (!waiting)
+    throw mismatchNotKept(provider);
+  const s = await adapter.signInSecrets(r);
+  if (!s)
+    throw mismatchNotKept(provider);
+  if (!statesMatch(parsed.state, s.state))
+    throw mismatchKept(provider, r);
+  const lock = typeof adapter.withCredentialLock === "function" ? (fn) => adapter.withCredentialLock(fn) : (fn) => fn();
+  let outcome;
+  try {
+    outcome = await lock(async () => {
+      const cur = await readPendingAuthAny(credentialStore);
+      if (!cur || !statesMatch(cur.state, r.state))
+        return { kind: "mismatch" };
+      if (cur.status === "completed")
+        return { kind: "done", user_identity: cur.user_identity };
+      const res = await adapter.exchangeCode({ code: parsed.code, code_verifier: s.code_verifier });
+      const id = res?.user_identity || "unknown";
+      await writeIdentity(credentialStore, id);
+      await updatePendingAuth(credentialStore, { status: "completed", user_identity: id, error: null });
+      await adapter.clearSignInSecrets();
+      return { kind: "done", user_identity: id };
+    });
+  } catch (err) {
+    if (err instanceof AifsError && err.code === "AUTH_FAILED") {
+      const d = err.details || {};
+      err.details = {
+        ...d,
+        pending_kept: true,
+        auth_url: r.link,
+        ...d.retryable === true && !d.member_message ? { member_message: MESSAGES.M17(provider, r.link) } : {}
+      };
+    }
+    throw err;
+  }
+  if (outcome.kind === "mismatch")
+    throw mismatchNotKept(provider);
+  await clearPendingAuth(credentialStore);
+  return authenticatedResponse(provider, outcome.user_identity);
+}
+function defaultLogPath() {
+  const cfg = process.env.AIFS_CONFIG_PATH;
+  return cfg ? join2(dirname3(resolve2(cfg)), ".agent-index", "auth-listener.log") : null;
+}
+async function runAuthListener({ adapter, credentialStore, port, logPath, pollMs = 2e3 } = {}) {
+  initEnvironment();
+  const provider = providerOf(adapter);
+  const logFile = logPath === void 0 ? defaultLogPath() : logPath;
+  const log = (line) => {
+    if (!logFile)
+      return;
+    try {
+      appendFileSync(logFile, `${(/* @__PURE__ */ new Date()).toISOString()} ${line}
+`);
+    } catch {
+    }
+  };
+  if (logFile) {
+    try {
+      mkdirSync(dirname3(logFile), { recursive: true });
+      writeFileSync(logFile, "");
+    } catch {
+    }
+  }
+  const start = await readPendingAuthAny(credentialStore);
+  if (!start || start.schema !== PENDING_AUTH_SCHEMA || start.status !== "pending" || typeof start.state !== "string" || typeof start.created !== "number" || Date.now() - start.created >= PENDING_AUTH_MAX_AGE_MS) {
+    log("start: no pending sign-in; exit");
+    return "no_pending_sign_in";
+  }
+  const state = start.state;
+  const stopToken = start.listener?.stop_token || null;
+  const listenPort = port ?? start.listener?.port ?? AUTH_PORT;
+  const installKey = start.install_key || installKeyFor(credentialStore);
+  const deadline = start.created + PENDING_AUTH_MAX_AGE_MS;
+  log(`start: port ${listenPort}, pid ${process.pid}`);
+  return new Promise((done) => {
+    let finished = false;
+    let timer = null;
+    let codeChain = Promise.resolve();
+    const server = createServer((req, res) => {
+      handle(req, res).catch(() => {
+        try {
+          res.writeHead(500, { "Content-Type": "text/plain" });
+          res.end("Internal error");
+        } catch {
+        }
+      });
+    });
+    const shutdown = (reason) => {
+      if (finished)
+        return;
+      finished = true;
+      if (timer)
+        clearInterval(timer);
+      log(`exit: ${reason}`);
+      server.close(() => done(reason));
+      try {
+        server.closeIdleConnections?.();
+      } catch {
+      }
+    };
+    const send = (res, status, type, body, after) => {
+      res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", Connection: "close" });
+      res.end(body, after);
+    };
+    async function handle(req, res) {
+      const url2 = new URL(req.url || "/", "http://127.0.0.1");
+      if (url2.pathname === STATUS_PATH && req.method === "GET") {
+        send(res, 200, "application/json", JSON.stringify({
+          listener: LISTENER_NAME,
+          install_key: installKey,
+          state_digest: stateDigest(state),
+          pid: process.pid,
+          expires: deadline
+        }));
+        return;
+      }
+      if (url2.pathname === STOP_PATH && req.method === "POST") {
+        const given = req.headers[STOP_HEADER];
+        if (stopToken && typeof given === "string" && statesMatch(given, stopToken)) {
+          send(res, 204, "text/plain", "", () => shutdown("stop request"));
+        } else {
+          send(res, 403, "text/plain", "Forbidden");
+        }
+        return;
+      }
+      const code = url2.searchParams.get("code");
+      const replyState = url2.searchParams.get("state");
+      const error2 = url2.searchParams.get("error");
+      if (!code && !replyState && !error2) {
+        send(res, 404, "text/plain", "Not found");
+        return;
+      }
+      if (finished) {
+        send(res, 200, "text/html; charset=utf-8", PAGES.P2());
+        return;
+      }
+      if (!statesMatch(replyState, state)) {
+        log("foreign reply");
+        send(res, 200, "text/html; charset=utf-8", PAGES.P2());
+        return;
+      }
+      if (error2 && !code) {
+        const marked = await updatePendingAuth(credentialStore, { status: "failed", error: error2 }, { state, status: "pending" });
+        if (!marked) {
+          log("foreign or finished reply");
+          send(res, 200, "text/html; charset=utf-8", PAGES.P2());
+          return;
+        }
+        log("failed: provider error");
+        send(res, 200, "text/html; charset=utf-8", PAGES.P3(provider, error2));
+        return;
+      }
+      if (!code) {
+        send(res, 200, "text/html; charset=utf-8", PAGES.P2());
+        return;
+      }
+      const lock = typeof adapter.withCredentialLock === "function" ? (fn) => adapter.withCredentialLock(fn) : (fn) => fn();
+      let outcome;
+      try {
+        const run = codeChain.then(() => lock(async () => {
+          const cur = await readPendingAuthAny(credentialStore);
+          if (!cur)
+            return "done_elsewhere";
+          if (!statesMatch(cur.state, state))
+            return "replaced";
+          if (cur.status === "completed")
+            return "done_elsewhere";
+          const s = await adapter.signInSecrets(cur);
+          if (!s)
+            return "no_secrets";
+          const result = await adapter.exchangeCode({ code, code_verifier: s.code_verifier });
+          const id = result?.user_identity || "unknown";
+          await writeIdentity(credentialStore, id);
+          await updatePendingAuth(credentialStore, { status: "completed", user_identity: id, error: null });
+          await adapter.clearSignInSecrets();
+          return "completed";
+        }));
+        codeChain = run.catch(() => {
+        });
+        outcome = await run;
+      } catch (err) {
+        log("exchange failed");
+        send(res, 200, "text/html; charset=utf-8", PAGES.P4(err?.message || String(err)));
+        return;
+      }
+      if (outcome === "completed" || outcome === "done_elsewhere") {
+        log(outcome === "completed" ? "completed" : "completed elsewhere");
+        send(res, 200, "text/html; charset=utf-8", PAGES.P1(), () => shutdown(outcome));
+      } else if (outcome === "replaced") {
+        send(res, 200, "text/html; charset=utf-8", PAGES.P2(), () => shutdown("record replaced"));
+      } else {
+        send(
+          res,
+          200,
+          "text/html; charset=utf-8",
+          PAGES.P4("This sign-in can't be completed here; go back to your agent session and start again"),
+          () => shutdown("no usable secrets")
+        );
+      }
+    }
+    server.once("error", (err) => {
+      finished = true;
+      log(`bind failed: ${err.code || err.message}`);
+      done(err.code === "EADDRINUSE" ? "port_in_use" : "bind_failed");
+    });
+    server.listen(listenPort, "127.0.0.1", () => {
+      log("bind: ok");
+      timer = setInterval(async () => {
+        if (finished)
+          return;
+        if (Date.now() >= deadline) {
+          shutdown("deadline");
+          return;
+        }
+        const cur = await readPendingAuthAny(credentialStore);
+        if (!cur)
+          shutdown("record cleared");
+        else if (!statesMatch(cur.state, state))
+          shutdown("record replaced");
+        else if (cur.status === "completed")
+          shutdown("completed elsewhere");
+      }, pollMs);
+    });
+  });
+}
+
+// ../agent-index-filesystem/src/refresh-errors.js
+var NETWORK_ERROR_CODES = /* @__PURE__ */ new Set([
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ESOCKETTIMEDOUT",
+  "ENETUNREACH",
+  "ENETDOWN",
+  "EHOSTUNREACH",
+  "ECONNABORTED",
+  "EPIPE",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_SOCKET",
+  "UND_ERR_HEADERS_TIMEOUT"
+]);
+var LOCAL_WRITE_ERROR_CODES = /* @__PURE__ */ new Set(["EACCES", "EPERM", "EROFS"]);
+var SOCKET_SYSCALLS = /* @__PURE__ */ new Set(["connect", "getaddrinfo", "read", "write", "bind", "listen", "accept", "send", "recv"]);
+function isLocalWriteError(err) {
+  for (const e of [err, err?.cause]) {
+    if (!e || typeof e.code !== "string" || !LOCAL_WRITE_ERROR_CODES.has(e.code))
+      continue;
+    const sys = typeof e.syscall === "string" ? e.syscall : "";
+    if (sys && SOCKET_SYSCALLS.has(sys))
+      continue;
+    if (!sys && (e.address || e.port))
+      continue;
+    return true;
+  }
+  return false;
+}
+function classifyRefreshError(err) {
+  if (!err)
+    return "refresh_failed";
+  if (err.refresh_reason)
+    return err.refresh_reason;
+  const codes = [err.code, err.cause?.code, err.errno, err.cause?.errno].filter((c) => typeof c === "string");
+  const status = err.response?.status ?? err.status;
+  const oauthErr = err.response?.data?.error;
+  const msg = `${err.message || ""} ${err.cause?.message || ""}`;
+  if (isLocalWriteError(err))
+    return "credential_write_failed";
+  if (oauthErr === "invalid_grant" || /invalid_grant|revoked/i.test(msg))
+    return "expired";
+  if (status === 407 || codes.some((c) => /CERT|TLS|SSL|SELF_SIGNED|UNABLE_TO_VERIFY|UNABLE_TO_GET_ISSUER/.test(c)) || /certificate|self[- ]signed|\btls\b|\bssl\b|proxy/i.test(msg)) {
+    return "tls_or_proxy_error";
+  }
+  if (typeof status === "number" && (status >= 500 || status === 429) || codes.some((c) => NETWORK_ERROR_CODES.has(c)) || codes.some((c) => LOCAL_WRITE_ERROR_CODES.has(c)) || /getaddrinfo|timed? ?out|network|socket hang up|fetch failed/i.test(msg)) {
+    return "network_error";
+  }
+  return "refresh_failed";
+}
+function refreshNeedsAuth(reason) {
+  return reason === "expired" || reason === "refresh_failed";
+}
+function classifyTokenResponse({ status, body } = {}) {
+  if (body && body.error === "invalid_grant")
+    return "expired";
+  if (typeof status === "number" && (status >= 500 || status === 429))
+    return "network_error";
+  if (status === 407)
+    return "tls_or_proxy_error";
+  return "refresh_failed";
+}
+
+// ../agent-index-filesystem/src/arg-check.js
+var ARG_ALIASES = Object.freeze({
+  query: "name_contains",
+  q: "name_contains",
+  name: "name_contains",
+  recurse: "recursive",
+  deep: "recursive",
+  dest: "destination",
+  target: "destination",
+  src: "source",
+  from: "source",
+  to: "destination",
+  revision: "if_revision",
+  rev: "if_revision",
+  etag: "if_revision",
+  expected_revision: "if_revision",
+  file: "path",
+  filepath: "path",
+  file_path: "path",
+  folder: "path",
+  dir: "path",
+  inherited: "include_inherited",
+  include_inherit: "include_inherited",
+  data: "content",
+  body: "content",
+  text: "content",
+  contentFile: "content_file",
+  contentfile: "content_file",
+  code: "auth_code",
+  authCode: "auth_code",
+  limit: "max_results",
+  maxResults: "max_results"
+});
+function contentSources(a) {
+  const used = [];
+  if (a.content !== void 0 && a.content !== null)
+    used.push("content");
+  if (typeof a.content_file === "string" && a.content_file.length > 0)
+    used.push("content_file");
+  if (a.content_stdin === true)
+    used.push("content_stdin");
+  return used;
+}
+function editDistance(a, b) {
+  const m = a.length;
+  const n = b.length;
+  const d = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++)
+    d[i][0] = i;
+  for (let j = 0; j <= n; j++)
+    d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[m][n];
+}
+function suggestArg(name, accepted) {
+  if (typeof name !== "string" || !name || !Array.isArray(accepted) || accepted.length === 0)
+    return null;
+  const lower = name.toLowerCase();
+  for (const key of [name, lower]) {
+    if (Object.hasOwn(ARG_ALIASES, key) && accepted.includes(ARG_ALIASES[key]))
+      return ARG_ALIASES[key];
+  }
+  const sameCase = accepted.filter((a) => a.toLowerCase() === lower);
+  if (sameCase.length === 1)
+    return sameCase[0];
+  const prefix = accepted.filter((a) => {
+    const al = a.toLowerCase();
+    return (al.startsWith(lower) || lower.startsWith(al)) && Math.min(al.length, lower.length) >= 4;
+  });
+  if (prefix.length === 1)
+    return prefix[0];
+  if (prefix.length > 1)
+    return null;
+  const limit = name.length <= 4 ? 1 : 2;
+  let best = null;
+  let bestD = Infinity;
+  let tie = false;
+  for (const a of accepted) {
+    const dist = editDistance(lower, a.toLowerCase());
+    if (dist > limit)
+      continue;
+    if (dist < bestD) {
+      best = a;
+      bestD = dist;
+      tie = false;
+    } else if (dist === bestD) {
+      tie = true;
+    }
+  }
+  return best && !tie ? best : null;
+}
+function describe3(v) {
+  if (v === null)
+    return "null";
+  if (Array.isArray(v))
+    return "an array";
+  if (typeof v === "string")
+    return "a string";
+  if (typeof v === "number")
+    return "a number";
+  if (typeof v === "boolean")
+    return "a boolean";
+  return `a ${typeof v}`;
+}
+var tick = (k) => `\`${k}\``;
+function refusalMessage(head, unknown2, suggestions, takes) {
+  const keys = unknown2.map(tick).join(", ");
+  let hint = "";
+  if (unknown2.length === 1 && suggestions[unknown2[0]]) {
+    hint = ` (did you mean ${tick(suggestions[unknown2[0]])}?)`;
+  } else if (unknown2.length > 1) {
+    const clauses = unknown2.filter((k) => suggestions[k]).map((k) => `${tick(suggestions[k])} for ${tick(k)}`);
+    if (clauses.length)
+      hint = ` (did you mean ${clauses.join(", ")}?)`;
+  }
+  return `${head} doesn't take ${keys}${hint}. ${takes}`;
+}
+function checkArgs(toolName, args, { toolArgs, batchEntryArgs = [], warnOnly = {}, nextRelease } = {}) {
+  try {
+    if (!toolArgs || !Object.hasOwn(toolArgs, toolName))
+      return { error: null, warnings: [] };
+    const accepted = toolArgs[toolName] || [];
+    const acceptedText = accepted.join(", ");
+    const warnings = [];
+    if (args === void 0)
+      args = {};
+    if (args === null || typeof args !== "object" || Array.isArray(args)) {
+      const got = describe3(args);
+      return {
+        error: {
+          code: "INVALID_ARGS",
+          message: `${toolName}: arguments must be a JSON object, got ${got}.`,
+          details: { tool: toolName, got }
+        },
+        warnings
+      };
+    }
+    const warnList = warnOnly && Object.hasOwn(warnOnly, toolName) && Array.isArray(warnOnly[toolName]) ? warnOnly[toolName] : [];
+    const unknown2 = Object.keys(args).filter((k) => !accepted.includes(k));
+    const refused = [];
+    for (const k of unknown2) {
+      if (warnList.includes(k)) {
+        warnings.push(`${toolName}: ignored unknown argument "${k}" (accepted: ${acceptedText || "none"}). From ${nextRelease || "the next release"} this argument is refused.`);
+      } else {
+        refused.push(k);
+      }
+    }
+    if (toolName === "aifs_write") {
+      const used = contentSources(args);
+      if (used.length > 1) {
+        warnings.push(`aifs_write: more than one content source given (${used.join(", ")}); used ${used[0]}, ignored ${used.slice(1).join(", ")}`);
+      }
+    }
+    if (refused.length) {
+      const suggestions = {};
+      for (const k of refused) {
+        const s = suggestArg(k, accepted);
+        if (s)
+          suggestions[k] = s;
+      }
+      const message = accepted.length === 0 ? `${toolName} doesn't take any arguments; it got ${refused.map(tick).join(", ")}.` : refusalMessage(toolName, refused, suggestions, `It takes: ${acceptedText}.`);
+      return {
+        error: {
+          code: "INVALID_ARGS",
+          message,
+          details: { tool: toolName, unknown: refused, accepted: [...accepted], suggestions }
+        },
+        warnings
+      };
+    }
+    if (toolName === "aifs_write_batch" && Array.isArray(args.entries)) {
+      for (let i = 0; i < args.entries.length; i++) {
+        const e = args.entries[i];
+        if (!e || typeof e !== "object" || Array.isArray(e))
+          continue;
+        const extra = Object.keys(e).filter((k) => !batchEntryArgs.includes(k));
+        if (extra.length) {
+          const suggestions = {};
+          for (const k of extra) {
+            const s = suggestArg(k, batchEntryArgs);
+            if (s)
+              suggestions[k] = s;
+          }
+          return {
+            error: {
+              code: "INVALID_ARGS",
+              message: refusalMessage(`aifs_write_batch entries[${i}]`, extra, suggestions, `An entry takes: ${batchEntryArgs.join(", ")}.`),
+              details: { tool: toolName, unknown: extra, accepted: [...batchEntryArgs], suggestions, index: i }
+            },
+            warnings
+          };
+        }
+        const used = contentSources(e).filter((s) => s !== "content_stdin");
+        if (used.length > 1) {
+          warnings.push(`aifs_write_batch: entries[${i}] has both content and content_file; used content, ignored content_file`);
+        }
+      }
+    }
+    return { error: null, warnings };
+  } catch (err) {
+    return { error: null, warnings: [], skipped: String(err?.message || err) };
+  }
+}
+
+// ../agent-index-filesystem/src/path-cache.js
+import { readFile as readFile3, writeFile as writeFile2, mkdir as mkdir2 } from "node:fs/promises";
+import { join as join3 } from "node:path";
+var PATH_CACHE_FILENAME = "path-cache.json";
+var PATH_CACHE_MAX_AGE_MS = 30 * 60 * 1e3;
+var PATH_CACHE_MAX_ENTRIES = 2e3;
+var PATH_CACHE_SCHEMA = 2;
+var same = (a, b) => {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+};
+var PathCache = class extends Map {
+  constructor(entries) {
+    super();
+    this._dirty = false;
+    this.createdAt = null;
+    if (entries)
+      for (const [k, v] of entries)
+        super.set(k, v);
+  }
+  set(k, v) {
+    if (!super.has(k) || !same(super.get(k), v))
+      this._dirty = true;
+    return super.set(k, v);
+  }
+  delete(k) {
+    const had = super.delete(k);
+    if (had)
+      this._dirty = true;
+    return had;
+  }
+  clear() {
+    if (this.size > 0)
+      this._dirty = true;
+    super.clear();
+  }
+  get dirty() {
+    return this._dirty === true;
+  }
+  markClean() {
+    this._dirty = false;
+  }
+};
+async function loadPathCache(credentialStore, { scope = null, now = Date.now() } = {}) {
+  const empty = new PathCache();
+  if (!credentialStore)
+    return empty;
+  try {
+    const data = JSON.parse(await readFile3(join3(credentialStore, PATH_CACHE_FILENAME), "utf-8"));
+    if (!data || data.schema !== PATH_CACHE_SCHEMA)
+      return empty;
+    if ((data.drive_id ?? null) !== (scope ?? null))
+      return empty;
+    if (typeof data.timestamp !== "number" || now - data.timestamp > PATH_CACHE_MAX_AGE_MS)
+      return empty;
+    const entries = data.entries && typeof data.entries === "object" ? Object.entries(data.entries) : [];
+    const cache = new PathCache(entries);
+    cache.createdAt = data.timestamp;
+    return cache;
+  } catch {
+    return empty;
+  }
+}
+async function savePathCache(credentialStore, cache, { scope = null, now = Date.now(), force = false } = {}) {
+  if (!cache)
+    return "unchanged";
+  const dirty = cache instanceof PathCache ? cache.dirty : true;
+  if (!dirty && !force)
+    return "unchanged";
+  if (!credentialStore)
+    return "failed";
+  const timestamp = typeof cache.createdAt === "number" ? cache.createdAt : now;
+  const entries = {};
+  let count = 0;
+  for (const [key, value] of cache) {
+    if (count >= PATH_CACHE_MAX_ENTRIES)
+      break;
+    entries[key] = value;
+    count++;
+  }
+  try {
+    await mkdir2(credentialStore, { recursive: true });
+    await writeFile2(
+      join3(credentialStore, PATH_CACHE_FILENAME),
+      JSON.stringify({ schema: PATH_CACHE_SCHEMA, drive_id: scope ?? null, timestamp, entries }),
+      "utf-8"
+    );
+    if (cache instanceof PathCache) {
+      cache.createdAt = timestamp;
+      cache.markClean();
+    }
+    return "saved";
+  } catch {
+    return "failed";
+  }
+}
+
+// ../agent-index-filesystem/src/trace.js
+import { performance as performance2 } from "node:perf_hooks";
+function createTrace({ enabled = false, write = (s) => process.stderr.write(s), now = () => performance2.now() } = {}) {
+  const t0 = now();
+  const notes = [];
+  let calls = 0;
+  let callMs = 0;
+  let hits = 0;
+  let misses = 0;
+  const on = enabled === true;
+  const stamp = () => `aifs: [+${Math.round(now() - t0)}ms]`;
+  const emit = (msg) => {
+    if (!on)
+      return;
+    try {
+      write(`${stamp()} ${msg}
+`);
+    } catch {
+    }
+  };
+  const trace = (msg) => emit(msg);
+  trace.enabled = on;
+  trace.note = (s) => {
+    if (notes.length)
+      notes[notes.length - 1] = s;
+  };
+  trace.timed = async (label, fn) => {
+    const start = now();
+    notes.push(null);
+    let failed = false;
+    try {
+      return await fn();
+    } catch (err) {
+      failed = true;
+      throw err;
+    } finally {
+      const note = notes.pop();
+      const d = Math.round(now() - start);
+      calls += 1;
+      callMs += d;
+      const suffix = note ? ` ${note}` : failed ? " -> failed" : "";
+      emit(`${label} (${d} ms)${suffix}`);
+    }
+  };
+  trace.hit = () => {
+    hits += 1;
+  };
+  trace.miss = () => {
+    misses += 1;
+  };
+  trace.summary = (tool = "call") => {
+    const line = `${tool} done: ${calls} backend call(s), ${Math.round(callMs)} ms in backend calls, cache ${hits} hit(s) / ${misses} miss(es)`;
+    emit(line);
+    return `${stamp()} ${line}`;
+  };
+  trace.stats = () => ({ calls, callMs: Math.round(callMs), hits, misses });
+  return trace;
+}
+var NO_TRACE = createTrace({ enabled: false });
+
+// ../agent-index-filesystem/src/permissions.js
+var PERMISSIONS_LISTING_VERSION = 2;
+var HIDDEN_MESSAGE = (path) => `I can't see who has access to ${path}; only people who can edit it can see its sharing. That doesn't mean nobody has access.`;
+var EDITOR_SUBJECT_TYPES = /* @__PURE__ */ new Set(["user", "group", "site_group"]);
+var EDITOR_ROLES = /* @__PURE__ */ new Set(["owner", "writer"]);
+function hasOwnerOrEditor(entries) {
+  if (!Array.isArray(entries))
+    return false;
+  return entries.some((e) => e && EDITOR_SUBJECT_TYPES.has(e.subject_type) && EDITOR_ROLES.has(e.role));
+}
+function base({ path, itemId, driveId, parent }) {
+  return {
+    listing_version: PERMISSIONS_LISTING_VERSION,
+    path: path ?? null,
+    item_id: itemId ?? null,
+    drive_id: driveId ?? null,
+    parent: parent ?? null
+  };
+}
+function listingVisible({ path, itemId, driveId, parent, callerCanEdit, entries } = {}) {
+  const b = base({ path, itemId, driveId, parent });
+  return {
+    listing_version: b.listing_version,
+    visible: true,
+    path: b.path,
+    item_id: b.item_id,
+    drive_id: b.drive_id,
+    parent: b.parent,
+    caller_can_edit: callerCanEdit ?? null,
+    permissions: Array.isArray(entries) ? entries : []
+  };
+}
+function listingHidden({ path, itemId, driveId, parent, callerCanEdit, reason, partialEntries } = {}) {
+  const b = base({ path, itemId, driveId, parent });
+  return {
+    listing_version: b.listing_version,
+    visible: false,
+    reason: reason || "not_editor",
+    message: HIDDEN_MESSAGE(path),
+    path: b.path,
+    item_id: b.item_id,
+    drive_id: b.drive_id,
+    parent: b.parent,
+    caller_can_edit: callerCanEdit ?? null,
+    permissions: [],
+    partial_permissions: Array.isArray(partialEntries) ? partialEntries : []
+  };
+}
+
+// ../agent-index-filesystem/src/exec-util.js
+var DEBUG_FIELDS = /* @__PURE__ */ new Set(["debug", "raw_response", "_trace", "_timing"]);
+function stripDebugFields(value, { verbose = false } = {}) {
+  if (verbose || value === null || typeof value !== "object")
+    return value;
+  if (Array.isArray(value))
+    return value.map((v) => stripDebugFields(v));
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (DEBUG_FIELDS.has(k))
+      continue;
+    out[k] = stripDebugFields(v);
+  }
+  return out;
+}
+
+// ../agent-index-filesystem/src/org-map.js
+import { readFile as readFile4, writeFile as writeFile3, rename as rename2, mkdir as mkdir3 } from "node:fs/promises";
+import { join as join4, dirname as dirname4 } from "node:path";
 var ORG_MAP_FILENAME = "org-map.json";
 var ORG_MAP_SCHEMA = 1;
 var IDEMPOTENT_TOOLS = /* @__PURE__ */ new Set([
@@ -37789,7 +39297,7 @@ function identity(config2) {
 }
 async function readMapFile(credentialStore, config2) {
   try {
-    const data = JSON.parse(await readFile2(join(credentialStore, ORG_MAP_FILENAME), "utf-8"));
+    const data = JSON.parse(await readFile4(join4(credentialStore, ORG_MAP_FILENAME), "utf-8"));
     const id = identity(config2);
     if (data.schema !== ORG_MAP_SCHEMA)
       return null;
@@ -37810,12 +39318,12 @@ async function readMapFile(credentialStore, config2) {
 async function saveOrgMap(credentialStore, map2) {
   if (!map2)
     return;
-  const target = join(credentialStore, ORG_MAP_FILENAME);
+  const target = join4(credentialStore, ORG_MAP_FILENAME);
   const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
   try {
-    await mkdir(dirname2(target), { recursive: true });
-    await writeFile(tmp, JSON.stringify(map2), "utf-8");
-    await rename(tmp, target);
+    await mkdir3(dirname4(target), { recursive: true });
+    await writeFile3(tmp, JSON.stringify(map2), "utf-8");
+    await rename2(tmp, target);
   } catch {
   }
 }
@@ -37972,132 +39480,7 @@ function missingSegments(map2, toolName, args) {
   return [...out];
 }
 
-// ../agent-index-filesystem/src/session-state.js
-import { readFile as readFile3, writeFile as writeFile2, rename as rename2, mkdir as mkdir2, unlink } from "node:fs/promises";
-import { existsSync as existsSync2, readFileSync as readFileSync2, readdirSync } from "node:fs";
-import { join as join2, dirname as dirname3 } from "node:path";
-import { createHash } from "node:crypto";
-var PENDING_AUTH_FILENAME = "pending-auth.json";
-var IDENTITY_FILENAME = "identity.json";
-var PENDING_AUTH_MAX_AGE_MS = 10 * 60 * 1e3;
-async function writeAtomic(path, data) {
-  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  try {
-    await mkdir2(dirname3(path), { recursive: true });
-    await writeFile2(tmp, JSON.stringify(data), "utf-8");
-    await rename2(tmp, path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-async function readJson(path) {
-  try {
-    return JSON.parse(await readFile3(path, "utf-8"));
-  } catch {
-    return null;
-  }
-}
-async function readPendingAuth(credentialStore, now = Date.now()) {
-  const p = await readJson(join2(credentialStore, PENDING_AUTH_FILENAME));
-  if (!p || typeof p.auth_url !== "string" || typeof p.created !== "number")
-    return null;
-  if (now - p.created >= PENDING_AUTH_MAX_AGE_MS)
-    return null;
-  return p;
-}
-async function writePendingAuth(credentialStore, { auth_url, message }, now = Date.now()) {
-  return writeAtomic(join2(credentialStore, PENDING_AUTH_FILENAME), { auth_url, message: message || null, created: now });
-}
-async function clearPendingAuth(credentialStore) {
-  const path = join2(credentialStore, PENDING_AUTH_FILENAME);
-  try {
-    await unlink(path);
-  } catch {
-    await writeAtomic(path, { created: 0 });
-  }
-}
-function reusedAuthResponse(pending) {
-  return {
-    status: "awaiting_code",
-    reused: true,
-    auth_url: pending.auth_url,
-    message: 'A sign-in is already in progress; this is the same link. Open it, sign in, then paste the full redirected URL (or the bare code) back and call aifs_authenticate with action:"complete". To start over instead (for example to use a different account), call action:"start" with force:true.'
-  };
-}
-async function writeIdentity(credentialStore, email3) {
-  if (typeof email3 !== "string" || !email3.includes("@"))
-    return false;
-  return writeAtomic(join2(credentialStore, IDENTITY_FILENAME), { email: email3.toLowerCase(), saved: (/* @__PURE__ */ new Date()).toISOString() });
-}
-async function readIdentity(credentialStore) {
-  const d = await readJson(join2(credentialStore, IDENTITY_FILENAME));
-  return d && typeof d.email === "string" ? d.email : null;
-}
-function memberHash(email3, length = 16) {
-  return createHash("sha256").update(String(email3).toLowerCase()).digest("hex").slice(0, length);
-}
-function localWorkspaces(installDir, membersRoot = "members") {
-  try {
-    const root = join2(installDir, membersRoot);
-    if (!existsSync2(root))
-      return [];
-    return readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync2(join2(root, e.name, "member-index.json"))).map((e) => e.name).sort();
-  } catch {
-    return [];
-  }
-}
-function bootstrapState({ configPath, authenticated, email: email3 }) {
-  try {
-    if (!configPath || !existsSync2(configPath)) {
-      return { bootstrap: "needs_setup", reason: "no_agent_index_json" };
-    }
-    let cfg = {};
-    try {
-      cfg = JSON.parse(readFileSync2(configPath, "utf-8"));
-    } catch {
-    }
-    if (!cfg?.remote_filesystem?.backend) {
-      return { bootstrap: "needs_setup", reason: "no_backend_configured" };
-    }
-    if (!authenticated)
-      return { bootstrap: "needs_auth", reason: "not_signed_in" };
-    if (!email3 || email3 === "unknown")
-      return { bootstrap: "needs_auth", reason: "identity_unknown" };
-    const length = Number(cfg?.identity_resolution?.hash_length) || 16;
-    const hash2 = memberHash(email3, length);
-    const installDir = dirname3(configPath);
-    const membersRoot = typeof cfg?.local?.members_root === "string" && cfg.local.members_root || "members";
-    if (existsSync2(join2(installDir, membersRoot, hash2, "member-index.json"))) {
-      return { bootstrap: "ready", member_hash: hash2 };
-    }
-    const workspaces = localWorkspaces(installDir, membersRoot);
-    if (workspaces.length === 0) {
-      return { bootstrap: "needs_setup", reason: "no_member_workspace", member_hash: hash2 };
-    }
-    if (workspaces.length === 1) {
-      return {
-        bootstrap: "ready",
-        member_hash: workspaces[0],
-        identity_match: false,
-        reason: "signed_in_account_differs",
-        signed_in_hash: hash2
-      };
-    }
-    return {
-      bootstrap: "ready",
-      member_hash: null,
-      identity_match: false,
-      reason: "several_workspaces",
-      signed_in_hash: hash2,
-      local_member_hashes: workspaces
-    };
-  } catch (err) {
-    return { bootstrap: "needs_setup", reason: `check_failed:${err?.message || "error"}` };
-  }
-}
-
-// src/arg-warnings.mjs
+// src/tool-args.mjs
 var TOOL_ARGS = Object.freeze({
   aifs_read: ["path", "encoding"],
   aifs_write: ["path", "content", "content_file", "content_stdin", "encoding", "if_revision"],
@@ -38120,57 +39503,69 @@ var TOOL_ARGS = Object.freeze({
   aifs_stat_batch: ["paths"]
 });
 var CONTRACT_NOOP_ARGS = Object.freeze({
-  aifs_read: ["encoding"],
   aifs_share: ["inherit"]
 });
 var WRITE_BATCH_ENTRY_ARGS = Object.freeze(["path", "content", "content_file", "encoding"]);
-function contentSources(a) {
-  const used = [];
-  if (a.content !== void 0 && a.content !== null)
-    used.push("content");
-  if (typeof a.content_file === "string" && a.content_file.length > 0)
-    used.push("content_file");
-  if (a.content_stdin === true)
-    used.push("content_stdin");
-  return used;
-}
-function argWarnings(toolName, args) {
-  const known = Object.hasOwn(TOOL_ARGS, toolName) ? TOOL_ARGS[toolName] : void 0;
-  if (!known || !args || typeof args !== "object" || Array.isArray(args))
-    return [];
-  const warnings = [];
-  const unknown2 = Object.keys(args).filter((k) => !known.includes(k));
-  if (unknown2.length) {
-    warnings.push(`${toolName}: ignored unknown argument${unknown2.length > 1 ? "s" : ""} ${unknown2.map((k) => `"${k}"`).join(", ")} (accepted: ${known.length ? known.join(", ") : "none"})`);
-  }
-  if (toolName === "aifs_write") {
-    const used = contentSources(args);
-    if (used.length > 1) {
-      warnings.push(`aifs_write: more than one content source given (${used.join(", ")}); used ${used[0]}, ignored ${used.slice(1).join(", ")}`);
-    }
-  }
-  if (toolName === "aifs_write_batch" && Array.isArray(args.entries)) {
-    args.entries.forEach((e, i) => {
-      if (!e || typeof e !== "object")
-        return;
-      const extra = Object.keys(e).filter((k) => !WRITE_BATCH_ENTRY_ARGS.includes(k));
-      if (extra.length) {
-        warnings.push(`aifs_write_batch: entries[${i}] ignored unknown key${extra.length > 1 ? "s" : ""} ${extra.map((k) => `"${k}"`).join(", ")} (accepted: ${WRITE_BATCH_ENTRY_ARGS.join(", ")})`);
-      }
-      const used = contentSources(e).filter((s) => s !== "content_stdin");
-      if (used.length > 1) {
-        warnings.push(`aifs_write_batch: entries[${i}] has both content and content_file; used content, ignored content_file`);
-      }
-    });
-  }
-  return warnings;
-}
+var WARN_ONLY_ARGS = Object.freeze({});
+var NEXT_RELEASE = "onedrive 2.10.0";
 
 // src/adapters/onedrive.js
-import { readFile as readFile4, writeFile as writeFile3, mkdir as mkdir3, rm } from "node:fs/promises";
-import { dirname as dirname4, join as join3, resolve as resolvePath } from "node:path";
-import { randomBytes, createHash as createHash2 } from "node:crypto";
+import { readFile as readFile5, writeFile as writeFile4, mkdir as mkdir4, rm, open, stat } from "node:fs/promises";
+import { writeFileSync as fsWriteFileSync } from "node:fs";
+import { dirname as dirname5, join as join5, resolve as resolvePath } from "node:path";
+import { randomBytes as randomBytes2, createHash as createHash3, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
+var CRED_LOCK_STALE_MS = 3e4;
+var CRED_LOCK_POLL_MS = 100;
+var CRED_LOCK_CONFIRM_MS = 150;
+var CRED_LOCK_TIMEOUT_MS = 3e4;
+var CredentialLockBusyError = class extends BackendError {
+  constructor(lockFile) {
+    super(`Timed out waiting for the credential-store lock (${lockFile}). Another agent-index process on this computer is refreshing your sign-in. Try again in a moment; you do not need to sign in again.`);
+    this.details = { ...this.details || {}, reason: "credential_lock_busy", needs_auth: false };
+  }
+};
+var CRED_PROC_NONCE = randomUUID();
+var _heldCredLocks = /* @__PURE__ */ new Set();
+var _credExitHandler = false;
+function _credPidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+function credLockIsBreakable(info, now = Date.now()) {
+  if (!info || typeof info !== "object")
+    return true;
+  if (info.released === true)
+    return true;
+  if (info.pid === process.pid && info.nonce !== CRED_PROC_NONCE)
+    return true;
+  if (typeof info.pid === "number" && info.pid !== process.pid && !_credPidAlive(info.pid))
+    return true;
+  if (typeof info.ts !== "number" || now - info.ts > CRED_LOCK_STALE_MS)
+    return true;
+  return false;
+}
+function _credReleaseMarker() {
+  return JSON.stringify({ pid: process.pid, nonce: CRED_PROC_NONCE, ts: Date.now(), released: true });
+}
+function _installCredExitHandler() {
+  if (_credExitHandler)
+    return;
+  _credExitHandler = true;
+  process.on("exit", () => {
+    for (const f of _heldCredLocks) {
+      try {
+        fsWriteFileSync(f, _credReleaseMarker());
+      } catch {
+      }
+    }
+    _heldCredLocks.clear();
+  });
+}
 var ExternalShareBlockedError = class extends AifsError {
   constructor(subject, path, graph = {}, opts = {}) {
     const inferred = opts.policyInferred === true;
@@ -38188,6 +39583,12 @@ var ExternalShareBlockedError = class extends AifsError {
     );
   }
 };
+var GRAPH_ROLE_NAMES = Object.freeze({
+  read: "Can view",
+  write: "Can edit",
+  owner: "Owner",
+  "sp.full control": "Full control"
+});
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 var AIFS_SENTINEL = "AIFS:FILE-END";
 function detectSentinel(content) {
@@ -38206,37 +39607,50 @@ function detectSentinel(content) {
     return "json";
   return null;
 }
-var aifsSleep = (ms) => new Promise((resolve2) => setTimeout(resolve2, ms));
+var aifsSleep = (ms) => new Promise((resolve3) => setTimeout(resolve3, ms));
 var READ_RETRY_BACKOFF_MS = [500, 1e3, 2e3];
 var SIMPLE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 var UPLOAD_CHUNK_BYTES = 5 * 320 * 1024;
 var GRAPH_ROOT = "https://graph.microsoft.com/v1.0";
 var REDIRECT_URI = "http://localhost:3939/";
 var SCOPES = "User.Read User.Read.All Files.ReadWrite.All Sites.ReadWrite.All offline_access";
-function _extractAuthCode(input) {
-  if (input == null)
-    return void 0;
-  if (typeof input !== "string")
-    return input;
-  const trimmed = input.trim();
-  if (!trimmed)
-    return void 0;
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")) {
-    try {
-      const u = new URL(trimmed, "http://localhost");
-      const code = u.searchParams.get("code");
-      if (code)
-        return code;
-    } catch {
-    }
-  }
-  if (trimmed.includes("code=") && !trimmed.includes(" ")) {
-    const match = trimmed.match(/[?&]?code=([^&\s]+)/);
-    if (match)
-      return decodeURIComponent(match[1]);
-  }
-  return trimmed;
+var PKCE_FRESH_MS = 10 * 60 * 1e3;
+var REJECTED_SIGN_IN_MESSAGE = "Not authenticated: expired. Microsoft rejected your saved agent-index sign-in. It was probably replaced (for example, used somewhere else) or revoked. Sign in again on this computer with @ai:member-bootstrap. Never copy your sign-in to another machine.";
+function rejectedSignInError(refreshDetail) {
+  const e = new NotAuthenticatedError("expired");
+  e.message = REJECTED_SIGN_IN_MESSAGE;
+  e.details.refresh_reason = "expired";
+  e.details.needs_auth = true;
+  if (refreshDetail)
+    e.details.refresh_detail = refreshDetail;
+  return e;
 }
+var FILE_MISSING_MSG = (path) => `Revision mismatch at path: ${path}. The file no longer exists (deleted or moved to the trash since you read it). Re-read, re-apply changes, and retry.`;
+var RESTORED_MSG = (path) => `Revision mismatch at path: ${path}. Another write landed just before yours; its version has been put back as the current one. Re-read, re-apply changes, and retry.`;
+function versionTime(v) {
+  return Date.parse(v?.lastModifiedDateTime ?? "");
+}
+function versionNumber(v) {
+  const m = /^(\d+)\.(\d+)$/.exec(String(v?.id ?? ""));
+  return m ? Number(m[1]) * 1e6 + Number(m[2]) : null;
+}
+function versionAuthor(v) {
+  const u = v?.lastModifiedBy?.user || {};
+  return u.email || u.displayName || null;
+}
+function utcWhen(iso) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime()))
+    return "an unknown time";
+  return `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+var NOT_RESTORED_MSG = ({ path, who, when, reason, other, current }) => {
+  const head = current === true ? `Your change to ${path} was saved, but it replaced a version ${who} saved at ${when}, which couldn't be put back automatically (${reason}). Don't make your change again: it is already in the file.` : `Your change to ${path} may already be in the file; read it before doing anything else. It replaced a version ${who} saved at ${when}, which couldn't be put back automatically (${reason}).`;
+  return `${head} The other version is kept in the file's version history (version ${other}); open the file in OneDrive or SharePoint, choose Version history, and restore it, or merge its content into the current file.`;
+};
+var SLIPPED_MSG = ({ path, who, slipped, ours }) => `The current version of ${path} is ${who}'s earlier version, which was put back; another save landed while that happened (${slipped.length} version(s), kept in the file's version history: ${slipped.join(", ")}), and your version is kept there too (version ${ours}). Those versions may already contain your change: read them and merge into the current file rather than making your change again.`;
+var SUPERSEDED_MSG = (path, reason) => reason === "unverifiable" ? `write: the upload to ${path} couldn't be confirmed complete, and another write replaced it before it could be checked or retried, so it wasn't retried over that write. Re-read ${path} before writing again.` : `write: the upload to ${path} was incomplete, and another write replaced it before it could be retried, so it wasn't retried over that write. Re-read ${path} before writing again.`;
+var GUARDED_SUPERSEDED_MSG = (path, reason) => `Your write to ${path} may not have been saved completely, and another write replaced it before it could be retried (${reason}). Read ${path} before doing anything else, and re-apply your change only if it is missing.`;
 var OneDriveAdapter = class {
   constructor() {
     this.connection = null;
@@ -38244,9 +39658,10 @@ var OneDriveAdapter = class {
     this.pkcePath = null;
     this.pkceTmpPath = null;
     this.tokens = null;
-    this._codeVerifier = null;
     this._ownDriveOk = false;
-    this.pathCache = /* @__PURE__ */ new Map();
+    this.pathCache = new PathCache();
+    this.signInProvider = { backend: "onedrive", service: "OneDrive", account: "Microsoft" };
+    this._trace = NO_TRACE;
     this._anchorBase = /* @__PURE__ */ new Map();
     this._tenantDomains = void 0;
   }
@@ -38263,21 +39678,21 @@ var OneDriveAdapter = class {
         'OneDrive connection carries a "client_secret", but this adapter is a public client (PKCE, no secret). Remove client_secret and register the app with "Allow public client flows = Yes".'
       );
     }
-    this.credentialPath = join3(credentialStore, "onedrive.json");
-    this.pkcePath = join3(credentialStore, "onedrive-pkce.json");
-    const pkceKey = createHash2("sha256").update(`${connection.tenant_id}:${connection.client_id}:${resolvePath(credentialStore)}`).digest("hex").slice(0, 16);
-    this.pkceTmpPath = join3(tmpdir(), `aifs-onedrive-pkce-${pkceKey}.json`);
+    this.credentialPath = join5(credentialStore, "onedrive.json");
+    this.pkcePath = join5(credentialStore, "onedrive-pkce.json");
+    const pkceKey = createHash3("sha256").update(`${connection.tenant_id}:${connection.client_id}:${resolvePath(credentialStore)}`).digest("hex").slice(0, 16);
+    this.pkceTmpPath = join5(tmpdir(), `aifs-onedrive-pkce-${pkceKey}.json`);
     try {
-      this.tokens = JSON.parse(await readFile4(this.credentialPath, "utf-8"));
+      this.tokens = JSON.parse(await readFile5(this.credentialPath, "utf-8"));
     } catch {
       this.tokens = null;
     }
   }
   // ─── Auth ──────────────────────────────────────────────────────────
   async getAuthStatus() {
-    const base = { backend: "onedrive" };
+    const base2 = { backend: "onedrive" };
     if (!this.tokens || !this.tokens.access_token) {
-      return { authenticated: false, ...base, reason: "no_credential" };
+      return { authenticated: false, ...base2, reason: "no_credential", needs_auth: true };
     }
     if (this.tokens.expires_at && this.tokens.expires_at < Date.now()) {
       if (this.tokens.refresh_token) {
@@ -38285,26 +39700,39 @@ var OneDriveAdapter = class {
           await this._refreshToken();
           return {
             authenticated: true,
-            ...base,
+            ...base2,
             user_identity: await this._getUserEmail(),
             expires_at: new Date(this.tokens.expires_at).toISOString()
           };
-        } catch {
-          return { authenticated: false, ...base, reason: "expired" };
+        } catch (e) {
+          if (e instanceof CredentialLockBusyError) {
+            return { authenticated: false, ...base2, reason: "credential_lock_busy", needs_auth: false, detail: e.message };
+          }
+          if (e && e.code === "NOT_AUTHENTICATED" && e.details && e.details.refresh_reason) {
+            return {
+              authenticated: false,
+              ...base2,
+              reason: e.details.refresh_reason,
+              needs_auth: e.details.needs_auth ?? refreshNeedsAuth(e.details.refresh_reason),
+              detail: e.message
+            };
+          }
+          const reason = classifyRefreshError(e);
+          return { authenticated: false, ...base2, reason, needs_auth: refreshNeedsAuth(reason), detail: e?.message || String(e) };
         }
       }
-      return { authenticated: false, ...base, reason: "expired" };
+      return { authenticated: false, ...base2, reason: "expired", needs_auth: true };
     }
     return {
       authenticated: true,
-      ...base,
+      ...base2,
       user_identity: await this._getUserEmail(),
       expires_at: this.tokens.expires_at ? new Date(this.tokens.expires_at).toISOString() : void 0
     };
   }
-  _authUrl(verifier) {
-    this._codeVerifier = verifier || randomBytes(32).toString("base64url");
-    const codeChallenge = createHash2("sha256").update(this._codeVerifier).digest("base64url");
+  /** The authorize URL for a PKCE verifier and the sign-in's state (2.9.0: state added). */
+  _authUrl(verifier, state) {
+    const codeChallenge = createHash3("sha256").update(verifier).digest("base64url");
     const params = new URLSearchParams({
       client_id: this.connection.client_id,
       response_type: "code",
@@ -38314,6 +39742,8 @@ var OneDriveAdapter = class {
       code_challenge_method: "S256",
       prompt: "select_account"
     });
+    if (state)
+      params.set("state", state);
     const tenant = this.connection.tenant_id;
     return `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize?${params.toString()}`;
   }
@@ -38322,14 +39752,14 @@ var OneDriveAdapter = class {
   _pkcePaths() {
     return [this.pkceTmpPath, this.pkcePath].filter(Boolean);
   }
-  /** Persist the verifier to every path (best-effort). Returns true if any write landed. */
-  async _persistVerifier(verifier) {
-    const payload = JSON.stringify({ code_verifier: verifier, created: Date.now() });
+  /** Persist the verifier and the sign-in's state to every path (best-effort). Returns true if any write landed. */
+  async _persistVerifier(verifier, state) {
+    const payload = JSON.stringify({ code_verifier: verifier, state: state || null, created: Date.now() });
     let wrote = false;
     for (const p of this._pkcePaths()) {
       try {
-        await mkdir3(dirname4(p), { recursive: true });
-        await writeFile3(p, payload, "utf-8");
+        await mkdir4(dirname5(p), { recursive: true });
+        await writeFile4(p, payload, "utf-8");
         wrote = true;
       } catch (err) {
         console.error(`[aifs] Warning: could not persist PKCE verifier to ${p}: ${err.message}`);
@@ -38341,7 +39771,7 @@ var OneDriveAdapter = class {
   async _readVerifier() {
     for (const p of this._pkcePaths()) {
       try {
-        const v = JSON.parse(await readFile4(p, "utf-8"));
+        const v = JSON.parse(await readFile5(p, "utf-8"));
         if (v?.code_verifier)
           return v;
       } catch {
@@ -38362,52 +39792,106 @@ var OneDriveAdapter = class {
       }
       let survived = false;
       try {
-        await readFile4(p, "utf-8");
+        await readFile5(p, "utf-8");
         survived = true;
       } catch {
       }
       if (survived) {
         try {
-          await writeFile3(p, JSON.stringify({ code_verifier: null, created: 0 }), "utf-8");
+          await writeFile4(p, JSON.stringify({ code_verifier: null, state: null, created: 0 }), "utf-8");
         } catch {
         }
       }
     }
-    this._codeVerifier = null;
   }
-  async startAuth({ fresh = false } = {}) {
+  // ─── Sign-in hooks (2.9.0; part A §2.6.1, §4.5) ─────────────────────
+  //
+  // The shared library's startSignIn / completeSignIn / runAuthListener drive the
+  // sign-in; this adapter supplies only what is Microsoft-specific. The PKCE
+  // verifier stays in OneDrive's own files (tmp first, workspace second;
+  // pkcerestart), which now also hold the sign-in's state.
+  /**
+   * Make (or, unless fresh, reuse) the PKCE pair for a sign-in.
+   * pkcerestart (bug 20260615-8d20ea22-pkcerestart): the pair is persisted to a
+   * sandbox-local tmp path first so it survives between the separate start/complete
+   * (and listener) processes. A non-fresh call reuses a stored pair under 10 minutes
+   * old that carries a state (an old-format pair without one is never reused);
+   * otherwise a new verifier and the given state are stored.
+   * Returns { auth_url, state } (the state actually in the URL; no verifier).
+   */
+  async createSignIn({ fresh = false, state } = {}) {
     let verifier = null;
-    let reused = false;
-    const existing = await this._readVerifier();
-    const FRESH_MS = 10 * 60 * 1e3;
-    if (!fresh && existing?.code_verifier && existing.created && Date.now() - existing.created < FRESH_MS) {
-      verifier = existing.code_verifier;
-      reused = true;
+    let useState = null;
+    if (!fresh) {
+      const existing = await this._readVerifier();
+      if (existing?.code_verifier && typeof existing.state === "string" && existing.state && existing.created && Date.now() - existing.created < PKCE_FRESH_MS) {
+        verifier = existing.code_verifier;
+        useState = existing.state;
+      }
     }
-    const authUrl = this._authUrl(verifier);
-    if (!reused) {
-      await this._persistVerifier(this._codeVerifier);
+    if (!verifier) {
+      verifier = randomBytes2(32).toString("base64url");
+      useState = state || randomBytes2(32).toString("base64url");
+      await this._persistVerifier(verifier, useState);
     }
-    return {
-      status: "awaiting_code",
-      auth_url: authUrl,
-      message: (reused ? "A sign-in is already in progress \u2014 resuming it (your earlier code, if any, is still valid). " : "") + 'Open this URL in your browser and sign in with your Microsoft 365 account. After granting access, the page will try to redirect to http://localhost:3939/ and fail to load \u2014 that is EXPECTED. Copy the FULL URL from your browser address bar (it contains "?code=...") and pass it back as auth_code to the "complete" step. If sign-in fails with a public-client error, enable "Allow public client flows = Yes" (Entra -> App registrations -> your app -> Authentication -> Advanced settings).'
-    };
+    return { auth_url: this._authUrl(verifier, useState), state: useState };
   }
-  async completeAuth(authCode) {
-    authCode = _extractAuthCode(authCode);
-    if (!authCode)
-      throw new AuthFailedError("No authorization code provided");
-    let verifier = this._codeVerifier;
-    if (!verifier) {
-      const v = await this._readVerifier();
-      verifier = v?.code_verifier || null;
+  /**
+   * The secrets for a pending sign-in record: { state, code_verifier } from OneDrive's
+   * own files (tmp first, then workspace), only when the stored state equals the
+   * record's; otherwise null (two starts racing can leave the record naming one
+   * sign-in and the files the other; null makes the next start fresh).
+   */
+  async signInSecrets(record2) {
+    const want = record2?.state;
+    if (typeof want !== "string" || !want)
+      return null;
+    for (const p of this._pkcePaths()) {
+      let v = null;
+      try {
+        v = JSON.parse(await readFile5(p, "utf-8"));
+      } catch {
+        continue;
+      }
+      if (v?.code_verifier && typeof v.state === "string" && statesMatch(v.state, want)) {
+        return { state: v.state, code_verifier: v.code_verifier };
+      }
     }
-    if (!verifier) {
+    return null;
+  }
+  /** Remove the stored PKCE pair (verifier and state) from both files. */
+  async clearSignInSecrets() {
+    await this._clearVerifier();
+  }
+  /** The credential-store lock, for the library's exchange (not re-entrant). */
+  async withCredentialLock(fn) {
+    return this._withCredentialLock(fn);
+  }
+  /** Replaced in 2.9.0 by the executor's aifs_authenticate (library startSignIn). */
+  async startAuth() {
+    throw new AifsError("INVALID_ARGS", `startAuth is no longer used: sign in with the executor's aifs_authenticate (action "start").`, {});
+  }
+  /** Replaced in 2.9.0 by the executor's aifs_authenticate (library completeSignIn). */
+  async completeAuth() {
+    throw new AifsError("INVALID_ARGS", `completeAuth is no longer used: sign in with the executor's aifs_authenticate (action "complete").`, {});
+  }
+  /**
+   * Exchange an authorization code for tokens and save them (part A §4.5). The
+   * library calls this with the credential lock already held, so it never takes
+   * the lock: the store is written with the plain _writeCredential, and the /me
+   * lookup skips the 401 renew-and-retry (noAuthRetry), which would wait on the
+   * same lock. Returns { user_identity }.
+   */
+  async exchangeCode({ code, code_verifier } = {}) {
+    if (!code)
+      throw new AuthFailedError("No authorization code provided");
+    if (!code_verifier) {
       throw new AuthFailedError(
-        'Missing PKCE verifier. Run the authenticate "start" step again, then "complete" with the same credential store (do not delete .agent-index/credentials between the two steps).'
+        'Missing PKCE verifier. Start the sign-in again (aifs_authenticate action "start") and use the new link.'
       );
     }
+    const verifier = code_verifier;
+    const authCode = code;
     const tenant = this.connection.tenant_id;
     const tokenUrl = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`;
     const body = new URLSearchParams({
@@ -38432,9 +39916,9 @@ var OneDriveAdapter = class {
           { retryable: false }
         );
       }
-      if (/expired|invalid_grant/i.test(desc)) {
+      if (err.error === "invalid_grant" || /expired|invalid_grant|redeemed/i.test(desc)) {
         throw new AuthFailedError(
-          "The authorization code expired or was already used (codes are single-use). Run authentication again.",
+          "The authorization code expired or was already used (codes are single-use). Open the same sign-in link again and paste the new address.",
           { retryable: true }
         );
       }
@@ -38447,13 +39931,8 @@ var OneDriveAdapter = class {
       expires_at: Date.now() + data.expires_in * 1e3
     };
     await this._writeCredential(this.tokens);
-    await this._clearVerifier();
-    const email3 = await this._getUserEmail();
-    return {
-      status: "authenticated",
-      user_identity: email3,
-      message: `Successfully authenticated to Microsoft 365 as ${email3}.`
-    };
+    const email3 = await this._getUserEmail({ noAuthRetry: true });
+    return { user_identity: email3 };
   }
   // ─── Org path seeding (CI-025, 2.8.0) ───────────────────────────────
   /**
@@ -38475,7 +39954,12 @@ var OneDriveAdapter = class {
     }
   }
   // ─── File operations ─────────────────────────────────────────────────
-  async read(path) {
+  /**
+   * Read a file. opts.encoding 'base64' (2.9.0, C2 #19) always returns 'base64:' + the
+   * base64 of the bytes (same form as gdrive); other values are ignored. Without it,
+   * text comes back as text and content containing NUL in the base64: form.
+   */
+  async read(path, opts = {}) {
     await this._ensureAuth();
     await this._guardOwnDrive(path);
     const addr = this._addr(path);
@@ -38536,6 +40020,8 @@ var OneDriveAdapter = class {
           }
         }
       }
+      if (opts && opts.encoding === "base64")
+        return "base64:" + buffer.toString("base64");
       const text = buffer.toString("utf-8");
       if (text.includes("\0"))
         return "base64:" + buffer.toString("base64");
@@ -38546,46 +40032,148 @@ var OneDriveAdapter = class {
       this._handleGraphError(err, path);
     }
   }
+  /**
+   * Write a file (2.9.0 write safety, core 4.3.0 part E §4.1-§4.2):
+   *   - Guarded (options.ifRevision = the cTag the caller read): the item is read first;
+   *     a deleted item is REVISION_CONFLICT reason file_missing (nothing recreated), a
+   *     different cTag a before_write conflict; the PUT (or upload session) carries
+   *     If-Match: eTag, and a 412 is a before_write conflict.
+   *   - Rewrites after a failed size or end-marker check carry If-Match with the tag of
+   *     this call's last upload (guarded or not); a 412 whose cTag is still ours (eTag
+   *     drift) refreshes the tag and retries once, otherwise our torn upload was
+   *     superseded: never rewritten over (verify conflict / superseded_before_retry).
+   *   - When the head's cTag isn't our upload's, the item's versions decide: a newer
+   *     version on top of our complete one is success with superseded_by; ours torn or
+   *     not identifiable is a verify conflict (our_write_current null) or
+   *     AIFS_WRITE_VERIFY_FAILED; no newer version is drift (tags re-baselined).
+   *   - Upload sessions (> 4 MB) of a guarded write or a rewrite re-check the cTag before
+   *     the last chunk and cancel on a change (changed_during_upload); a guarded one is
+   *     checked after commit against the versions list and a version that slipped in is
+   *     restored (decision 44 option c), else guard_check "unconfirmed".
+   *   - A refused create (403) of the file or a parent folder is ACCESS_DENIED with
+   *     action "create" (CreateDeniedError).
+   * Returns { revision, guard_check?, superseded_by? }.
+   */
   async write(path, content, options = {}) {
     await this._ensureAuth();
     await this._guardOwnDrive(path);
     const addr = this._addr(path);
-    await this._ensureDir(this._parentPath(path));
-    let etagForIfMatch = null;
-    if (options.ifRevision) {
-      try {
-        const metaRes = await this._graph(`${addr.meta}?$select=cTag,eTag`, { allowNotFound: true });
-        if (metaRes.status !== 404) {
-          const meta3 = await metaRes.json();
-          const currentRevision = meta3.cTag || null;
-          if (currentRevision !== options.ifRevision) {
-            throw new RevisionConflictError(path, options.ifRevision, currentRevision);
-          }
-          etagForIfMatch = meta3.eTag || null;
-        }
-      } catch (err) {
-        if (err instanceof RevisionConflictError)
-          throw err;
-        if (err.status !== 404)
-          this._handleGraphError(err, path);
-      }
-    }
+    const guarded = !!options.ifRevision;
+    const ifRevision = guarded ? options.ifRevision : void 0;
+    const parentPath = this._parentPath(path);
+    const base2 = this._driveBaseFor(path);
     const isBinary = content.startsWith("base64:");
     const payload = isBinary ? Buffer.from(content.slice(7), "base64") : Buffer.from(content, "utf-8");
     const contentType = isBinary ? "application/octet-stream" : "text/plain";
     const sentinelKind = detectSentinel(content);
-    const doWrite = async () => {
-      if (payload.length > SIMPLE_UPLOAD_MAX_BYTES) {
-        return this._uploadLarge(addr, payload, etagForIfMatch);
+    const large = payload.length > SIMPLE_UPLOAD_MAX_BYTES;
+    let checked = null;
+    let ours = null;
+    let supersededBy = null;
+    let unconfirmed = false;
+    const supersededError = (headCTag, reason) => guarded ? new RevisionConflictError(path, ifRevision, headCTag ?? null, {
+      stage: "verify",
+      reason,
+      our_revision: ours?.cTag ?? null,
+      our_write_current: null,
+      message: GUARDED_SUPERSEDED_MSG(path, reason)
+    }) : new AifsError("AIFS_WRITE_VERIFY_FAILED", SUPERSEDED_MSG(path, reason), {
+      path,
+      reason: reason === "unverifiable" ? "unverifiable" : "superseded_before_retry",
+      our_revision: ours?.cTag ?? null,
+      current_revision: headCTag ?? null
+    });
+    const upload = async (ifMatch, { rewrite }) => {
+      if (large) {
+        const startCTag = rewrite ? ours?.cTag : checked?.cTag;
+        const beforeLastChunk = (guarded || rewrite) && startCTag ? async () => {
+          let now = null;
+          try {
+            now = await this._metaTags(addr);
+          } catch {
+            now = null;
+          }
+          if (now?.cTag && now.cTag !== startCTag) {
+            throw rewrite ? supersededError(now.cTag, "torn_then_superseded") : new RevisionConflictError(path, ifRevision, now.cTag, { stage: "before_write", reason: "changed_during_upload" });
+          }
+        } : null;
+        return this._uploadLarge(addr, payload, ifMatch, { beforeLastChunk });
       }
       const headers = { "Content-Type": contentType };
-      if (etagForIfMatch)
-        headers["if-match"] = etagForIfMatch;
+      if (ifMatch)
+        headers["if-match"] = ifMatch;
       const res = await this._graph(addr.content, { method: "PUT", headers, body: payload });
       return res.json();
     };
+    const adopt = async (item) => {
+      const it = item && typeof item === "object" ? item : {};
+      let m = {};
+      if (!it.id || !it.cTag || !it.eTag) {
+        try {
+          m = await this._metaTags(addr, "id,cTag,eTag,size,lastModifiedDateTime") || {};
+        } catch {
+          m = {};
+        }
+      }
+      ours = {
+        id: it.id ?? m.id ?? ours?.id ?? null,
+        cTag: it.cTag ?? m.cTag ?? null,
+        eTag: it.eTag ?? m.eTag ?? null,
+        size: typeof it.size === "number" ? it.size : m.size,
+        lastModifiedDateTime: it.lastModifiedDateTime ?? m.lastModifiedDateTime ?? null
+      };
+    };
     try {
-      let item = await doWrite();
+      await this._ensureDir(parentPath);
+      if (guarded) {
+        let metaRes;
+        try {
+          metaRes = await this._graph(`${addr.meta}?$select=id,cTag,eTag,size,lastModifiedDateTime`, { allowNotFound: true });
+        } catch (err) {
+          this._handleGraphError(err, path);
+        }
+        if (metaRes.status === 404) {
+          throw new RevisionConflictError(path, ifRevision, null, {
+            stage: "before_write",
+            reason: "file_missing",
+            message: FILE_MISSING_MSG(path)
+          });
+        }
+        const meta3 = await metaRes.json();
+        const currentRevision = meta3.cTag || null;
+        if (currentRevision !== ifRevision) {
+          throw new RevisionConflictError(path, ifRevision, currentRevision, { stage: "before_write" });
+        }
+        checked = {
+          cTag: currentRevision,
+          eTag: meta3.eTag || null,
+          size: meta3.size,
+          lastModifiedDateTime: meta3.lastModifiedDateTime ?? null
+        };
+      }
+      let item;
+      try {
+        item = await upload(checked?.eTag || null, { rewrite: false });
+      } catch (err) {
+        if (err instanceof AifsError)
+          throw err;
+        const status = err.status || err.response?.status;
+        if (status === 412) {
+          throw new RevisionConflictError(path, ifRevision, await this._currentCTag(addr), { stage: "before_write" });
+        }
+        if (status === 403 && classify403(err) === "permission") {
+          const existed = guarded ? true : !!await this._statRaw(path);
+          if (!existed)
+            throw new CreateDeniedError(parentPath, path);
+          throw new AccessDeniedError(path);
+        }
+        throw err;
+      }
+      await adopt(item);
+      if (guarded && large) {
+        if (await this._afterCommitCheck({ path, addr, base: base2, ifRevision, checked, ours, content }) === "unconfirmed")
+          unconfirmed = true;
+      }
       if (item && typeof item.size === "number" && item.size !== payload.length) {
         throw new AifsError(
           "AIFS_WRITE_VERIFY_FAILED",
@@ -38593,12 +40181,11 @@ var OneDriveAdapter = class {
           { path, expected_bytes: payload.length, actual_bytes: item.size }
         );
       }
-      const committedSize = async () => {
+      const headMeta = async () => {
         for (let i = 0; ; i++) {
           try {
-            const mRes = await this._graph(`${addr.meta}?$select=size`);
-            const m = await mRes.json();
-            return m && typeof m.size === "number" ? m.size : null;
+            const m = await this._metaTags(addr, "id,cTag,eTag,size,lastModifiedDateTime");
+            return m && typeof m === "object" ? m : null;
           } catch (e) {
             if (i >= READ_RETRY_BACKOFF_MS.length)
               return null;
@@ -38606,27 +40193,86 @@ var OneDriveAdapter = class {
           }
         }
       };
-      let durableSize = await committedSize();
-      if (durableSize !== null && durableSize !== payload.length) {
-        item = await doWrite();
-        durableSize = await committedSize();
-        if (durableSize !== null && durableSize !== payload.length) {
+      const checkHead = async () => {
+        const head = await headMeta();
+        if (!head)
+          return { head: null };
+        if (head.cTag && ours?.cTag && head.cTag !== ours.cTag) {
+          const v = await this._supersededCheck({ base: base2, ours, payloadLength: payload.length, sentinelKind });
+          if (v === "superseded") {
+            supersededBy = head.cTag;
+            return { done: true };
+          }
+          if (v === "torn")
+            throw supersededError(head.cTag, "torn_then_superseded");
+          if (v === "unverifiable")
+            throw supersededError(head.cTag, "unverifiable");
+          ours = { ...ours, cTag: head.cTag, eTag: head.eTag || ours.eTag };
+        }
+        return { head };
+      };
+      const rewrite = async () => {
+        const prev = ours;
+        let retried = false;
+        for (; ; ) {
+          try {
+            item = await upload(ours?.eTag || null, { rewrite: true });
+            break;
+          } catch (err) {
+            if (err instanceof AifsError)
+              throw err;
+            const status = err.status || err.response?.status;
+            if (status !== 412)
+              throw err;
+            let now = null;
+            try {
+              now = await this._metaTags(addr);
+            } catch {
+              now = null;
+            }
+            if (!retried && now?.cTag && now.cTag === ours?.cTag && now.eTag) {
+              ours = { ...ours, eTag: now.eTag };
+              retried = true;
+              continue;
+            }
+            throw supersededError(now?.cTag ?? null, "torn_then_superseded");
+          }
+        }
+        await adopt(item);
+        if (guarded && large) {
+          if (await this._afterCommitCheck({ path, addr, base: base2, ifRevision, checked: prev, ours, content }) === "unconfirmed")
+            unconfirmed = true;
+        }
+      };
+      let done = false;
+      let c = await checkHead();
+      done = !!c.done;
+      if (!done && c.head && typeof c.head.size === "number" && c.head.size !== payload.length) {
+        await rewrite();
+        c = await checkHead();
+        done = !!c.done;
+        if (!done && c.head && typeof c.head.size === "number" && c.head.size !== payload.length) {
           throw new AifsError(
             "AIFS_WRITE_VERIFY_FAILED",
-            `write: sent ${payload.length} bytes to "${path}" but the backend's committed copy is ${durableSize} bytes (re-read from a fresh metadata GET after one retry) \u2014 the upload was truncated or partial; do not trust the remote copy, re-write from source.`,
-            { path, expected_bytes: payload.length, actual_bytes: durableSize, verify: "durable-readback" }
+            `write: sent ${payload.length} bytes to "${path}" but the backend's committed copy is ${c.head.size} bytes (re-read from a fresh metadata GET after one retry) \u2014 the upload was truncated or partial; do not trust the remote copy, re-write from source.`,
+            { path, expected_bytes: payload.length, actual_bytes: c.head.size, verify: "durable-readback" }
           );
         }
       }
-      if (sentinelKind) {
+      if (!done && sentinelKind) {
         const verifyOnce = async () => {
+          const h = await checkHead();
+          if (h.done)
+            return "done";
           const vRes = await this._graph(addr.content, { rawResponse: true });
           const back = Buffer.from(await vRes.arrayBuffer()).toString("utf-8");
           return detectSentinel(back) === sentinelKind;
         };
-        if (!await verifyOnce()) {
-          item = await doWrite();
-          if (!await verifyOnce()) {
+        let v = await verifyOnce();
+        if (v === false) {
+          await rewrite();
+          v = await verifyOnce();
+          if (v === false) {
             throw new AifsError(
               "AIFS_WRITE_VERIFY_FAILED",
               `write: AIFS:FILE-END sentinel did not survive the upload of "${path}" (retried once). The remote copy is likely tail-truncated \u2014 do not trust it; re-write from the canonical source.`,
@@ -38635,20 +40281,239 @@ var OneDriveAdapter = class {
           }
         }
       }
-      if (item?.id) {
+      if (ours?.id) {
         this.pathCache.set(this._normalizePath(path), {
-          id: item.id,
+          id: ours.id,
           type: "file",
-          etag: item.eTag,
-          ctag: item.cTag
+          etag: ours.eTag,
+          ctag: ours.cTag
         });
       }
-      return { revision: item?.cTag || null };
+      if (unconfirmed) {
+        try {
+          process.stderr.write(`aifs: warning: write to ${path} done, but the conflict check couldn't be confirmed (the item's version history couldn't be read or didn't identify the versions)
+`);
+        } catch {
+        }
+      }
+      return {
+        revision: ours?.cTag || null,
+        ...unconfirmed ? { guard_check: "unconfirmed" } : {},
+        ...supersededBy ? { superseded_by: supersededBy } : {}
+      };
     } catch (err) {
       if (err instanceof AifsError)
         throw err;
       this._handleGraphError(err, path);
     }
+  }
+  /** The item's current tags (and any other fields named in select). Throws on failure. */
+  async _metaTags(addr, select = "cTag,eTag") {
+    const r = await this._graph(`${addr.meta}?$select=${select}`);
+    return r.json();
+  }
+  /** The item's current cTag, best effort (null when it can't be read). */
+  async _currentCTag(addr) {
+    try {
+      return (await this._metaTags(addr))?.cTag ?? null;
+    } catch {
+      return null;
+    }
+  }
+  /** The item's versions (Graph driveItemVersion: id, size, lastModifiedDateTime, lastModifiedBy). Throws on failure. */
+  async _listVersions(base2, itemId) {
+    return this._graphCollect(`${base2}/items/${itemId}/versions`);
+  }
+  /** The single version whose lastModifiedDateTime and size equal ref's, or null (none or several). */
+  _findVersion(versions, ref) {
+    if (!ref || !Array.isArray(versions))
+      return null;
+    const t = versionTime(ref);
+    const hits = versions.filter((v) => v && versionTime(v) === t && !Number.isNaN(t) && Number(v.size) === Number(ref.size));
+    return hits.length === 1 ? hits[0] : null;
+  }
+  /**
+   * True when the list's order can be trusted as Graph's newest-first order. Order is
+   * decided by list position, because lastModifiedDateTime has one-second precision and
+   * two saves in the same second tie (OneDrive review round 1, item 1). Time and version
+   * id are the cross-checks: every version has a time and none is newer than the one
+   * listed before it; where both ids are numeric ("3.0") they must fall down the list;
+   * and two neighbours in the same second must be settled by numeric ids. Otherwise the
+   * order is ambiguous and callers return 'unverifiable' / 'unconfirmed'.
+   */
+  _newestFirst(versions) {
+    if (!Array.isArray(versions))
+      return false;
+    for (let i = 0; i < versions.length; i++) {
+      const t = versionTime(versions[i]);
+      if (Number.isNaN(t))
+        return false;
+      if (i === 0)
+        continue;
+      const tPrev = versionTime(versions[i - 1]);
+      if (t > tPrev)
+        return false;
+      const n = versionNumber(versions[i]);
+      const nPrev = versionNumber(versions[i - 1]);
+      if (n !== null && nPrev !== null && !(n < nPrev))
+        return false;
+      if (t === tPrev && (n === null || nPrev === null))
+        return false;
+    }
+    return true;
+  }
+  /**
+   * The head moved after our upload (part E §3.5 OneDrive rule): find our version in the
+   * versions list by lastModifiedDateTime + size. A version listed before ours (newer) ->
+   * 'superseded' when ours is complete (size, and the end marker when this call's
+   * content has one), else 'torn'; ours listed first -> 'drift'; versions unavailable,
+   * their order ambiguous (see _newestFirst) or ours not identifiable -> 'unverifiable'.
+   */
+  async _supersededCheck({ base: base2, ours, payloadLength, sentinelKind }) {
+    if (!ours?.id)
+      return "unverifiable";
+    let versions;
+    try {
+      versions = await this._listVersions(base2, ours.id);
+    } catch {
+      return "unverifiable";
+    }
+    if (!this._newestFirst(versions))
+      return "unverifiable";
+    const mine = this._findVersion(versions, ours);
+    if (!mine)
+      return "unverifiable";
+    if (versions.indexOf(mine) === 0)
+      return "drift";
+    if (Number(mine.size) !== payloadLength)
+      return "torn";
+    if (sentinelKind) {
+      try {
+        const r = await this._graph(`${base2}/items/${ours.id}/versions/${encodeURIComponent(mine.id)}/content`, { rawResponse: true });
+        const back = Buffer.from(await r.arrayBuffer()).toString("utf-8");
+        if (detectSentinel(back) !== sentinelKind)
+          return "torn";
+      } catch {
+        return "unverifiable";
+      }
+    }
+    return "superseded";
+  }
+  /**
+   * After an upload session of a guarded write commits (decision 44 option c; part E
+   * §4.2 step 4): the version just before ours must be the one the write checked. If
+   * another version slipped in between, the last of them is checked for completeness,
+   * the head is re-checked to still be ours, and it is restored as the current version
+   * (POST restoreVersion), then the list is read again. Always ends in a conflict when a
+   * version slipped in: restored true / false / "uncertain", with part E §3.2's
+   * our_write_current. Order is by list position (newest first), not time. Returns 'ok', or
+   * 'unconfirmed' when the versions can't be read, are not in newest-first order, or don't
+   * identify ours and the checked one (never a conflict then).
+   */
+  async _afterCommitCheck({ path, addr, base: base2, ifRevision, checked, ours, content }) {
+    if (!ours?.id || !checked)
+      return "unconfirmed";
+    let versions;
+    try {
+      versions = await this._listVersions(base2, ours.id);
+    } catch {
+      return "unconfirmed";
+    }
+    if (!this._newestFirst(versions))
+      return "unconfirmed";
+    const mine = this._findVersion(versions, ours);
+    const chk = this._findVersion(versions, checked);
+    if (!mine || !chk)
+      return "unconfirmed";
+    const tMine = versionTime(mine);
+    const iMine = versions.indexOf(mine);
+    const iChk = versions.indexOf(chk);
+    if (!(iChk > iMine))
+      return "unconfirmed";
+    const foreign = versions.slice(iMine + 1, iChk).reverse();
+    if (foreign.length === 0)
+      return "ok";
+    const other = foreign[foreign.length - 1];
+    const otherRevisions = foreign.map((v) => ({ id: v.id, author: versionAuthor(v), modified: v.lastModifiedDateTime ?? null }));
+    const who = versionAuthor(other) || "someone";
+    const when = utcWhen(other.lastModifiedDateTime);
+    const common = {
+      other_revision: other.id,
+      other_revisions: otherRevisions,
+      our_revision: ours.cTag,
+      other_modified: other.lastModifiedDateTime ?? null,
+      other_author: versionAuthor(other)
+    };
+    const notRestored = async (reason, extra = {}) => {
+      const headCTag2 = await this._currentCTag(addr);
+      const current = headCTag2 && headCTag2 === ours.cTag ? true : null;
+      return new RevisionConflictError(path, ifRevision, headCTag2 ?? ours.cTag, {
+        stage: "after_write",
+        reason,
+        restored: false,
+        our_write_current: current,
+        ...common,
+        ...extra,
+        message: NOT_RESTORED_MSG({ path, who, when, reason, other: other.id, current })
+      });
+    };
+    try {
+      const r = await this._graph(`${base2}/items/${ours.id}/versions/${encodeURIComponent(other.id)}/content`, { rawResponse: true });
+      const bytes = Buffer.from(await r.arrayBuffer());
+      const mark = detectSentinel(content);
+      const sizeOk = typeof other.size !== "number" || bytes.length === other.size;
+      if (!sizeOk || mark && detectSentinel(bytes.toString("utf-8")) !== mark)
+        throw await notRestored("other_incomplete");
+    } catch (err) {
+      if (err instanceof RevisionConflictError)
+        throw err;
+      throw await notRestored("restore_failed", { restore_error: err?.message || String(err) });
+    }
+    let headNow;
+    try {
+      headNow = await this._metaTags(addr);
+    } catch {
+      throw await notRestored("head_unreadable");
+    }
+    if (!headNow?.cTag || headNow.cTag !== ours.cTag)
+      throw await notRestored("changed_again");
+    try {
+      await this._graph(`${base2}/items/${ours.id}/versions/${encodeURIComponent(other.id)}/restoreVersion`, { method: "POST" });
+    } catch (err) {
+      throw await notRestored("restore_failed", { restore_error: err?.message || String(err) });
+    }
+    let restored = true;
+    let slipped = [];
+    try {
+      const after = await this._listVersions(base2, ours.id);
+      const ordered = this._newestFirst(after);
+      const mineAfter = ordered ? this._findVersion(after, ours) : null;
+      const iAfter = mineAfter ? after.indexOf(mineAfter) : -1;
+      if (iAfter !== 1) {
+        restored = "uncertain";
+        const between = iAfter > 1 ? after.slice(1, iAfter) : after.slice(1).filter((v) => !(versionTime(v) < tMine) && v !== mineAfter);
+        slipped = between.map((v) => ({ id: v.id, author: versionAuthor(v), modified: v.lastModifiedDateTime ?? null }));
+      }
+    } catch {
+    }
+    const headCTag = await this._currentCTag(addr);
+    if (restored === "uncertain") {
+      throw new RevisionConflictError(path, ifRevision, headCTag, {
+        stage: "after_write",
+        restored: "uncertain",
+        our_write_current: false,
+        ...common,
+        overwritten_revisions: slipped,
+        message: SLIPPED_MSG({ path, who, slipped: slipped.map((s) => s.id), ours: ours.cTag })
+      });
+    }
+    throw new RevisionConflictError(path, ifRevision, headCTag, {
+      stage: "after_write",
+      restored: true,
+      our_write_current: false,
+      ...common,
+      message: RESTORED_MSG(path)
+    });
   }
   /**
    * writeBatch — upload many files in a SINGLE process (bug bulkuploadserial).
@@ -38671,9 +40536,21 @@ var OneDriveAdapter = class {
     for (const entry of entries) {
       try {
         const r = await this.write(entry.path, entry.content, { ...options, ...entry.options || {} });
-        results.push({ path: entry.path, success: true, revision: r?.revision ?? null });
+        results.push({
+          path: entry.path,
+          success: true,
+          revision: r?.revision ?? null,
+          ...r?.guard_check ? { guard_check: r.guard_check } : {},
+          ...r?.superseded_by ? { superseded_by: r.superseded_by } : {},
+          ...r?.duplicates ? { duplicates: r.duplicates } : {}
+        });
       } catch (err) {
-        results.push({ path: entry.path, success: false, error: { code: err.code || "AIFS_WRITE_FAILED", message: err.message } });
+        const details = err && err.details && typeof err.details === "object" ? stripDebugFields(err.details, { verbose: this._trace?.enabled === true }) : {};
+        results.push({
+          path: entry.path,
+          success: false,
+          error: { code: err.code || "AIFS_WRITE_FAILED", message: err.message, ...details }
+        });
       }
     }
     const failed = results.filter((r) => !r.success).length;
@@ -39019,12 +40896,12 @@ var OneDriveAdapter = class {
     const itemId = await this._resolveItemId(path);
     if (!itemId)
       throw new PathNotFoundError(path);
-    const base = this._driveBaseFor(path);
+    const base2 = this._driveBaseFor(path);
     const recipient = isEmail ? { email: subject.trim() } : { objectId: subject };
     const external = isEmail ? await this._isExternalRecipient(subject.trim()) : false;
     let res;
     try {
-      res = await this._graph(`${base}/items/${itemId}/invite`, {
+      res = await this._graph(`${base2}/items/${itemId}/invite`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -39086,10 +40963,10 @@ var OneDriveAdapter = class {
     const itemId = await this._resolveItemId(path);
     if (!itemId)
       throw new PathNotFoundError(path);
-    const base = this._driveBaseFor(path);
+    const base2 = this._driveBaseFor(path);
     let perms;
     try {
-      perms = await this._graphCollect(`${base}/items/${itemId}/permissions`);
+      perms = await this._graphCollect(`${base2}/items/${itemId}/permissions`);
     } catch (err) {
       this._handlePermissionError(err, path, subject, null);
     }
@@ -39098,7 +40975,7 @@ var OneDriveAdapter = class {
     if (!match)
       return { unshared: false, path };
     try {
-      await this._graph(`${base}/items/${itemId}/permissions/${match.id}`, { method: "DELETE" });
+      await this._graph(`${base2}/items/${itemId}/permissions/${match.id}`, { method: "DELETE" });
     } catch (err) {
       this._handlePermissionError(err, path, subject, null);
     }
@@ -39114,32 +40991,77 @@ var OneDriveAdapter = class {
     const itemId = await this._resolveItemId(path);
     if (!itemId)
       throw new PathNotFoundError(path);
-    const base = this._driveBaseFor(path);
+    const base2 = this._driveBaseFor(path);
+    let driveId = null;
+    let parent = null;
+    try {
+      const mRes = await this._graph(`${base2}/items/${itemId}?$select=id,root,parentReference`);
+      const m = await mRes.json();
+      const pr = m?.parentReference || {};
+      driveId = pr.driveId ?? null;
+      parent = !m?.root && pr.id ? { id: pr.id, drive_id: pr.driveId ?? null } : null;
+    } catch {
+    }
+    const shape = { path, itemId, driveId, parent, callerCanEdit: null };
     let perms;
     try {
-      perms = await this._graphCollect(`${base}/items/${itemId}/permissions`);
+      perms = await this._graphCollect(`${base2}/items/${itemId}/permissions`);
     } catch (err) {
+      const status = err?.status || err?.response?.status;
+      if (!(err instanceof AifsError) && status === 403) {
+        if (classify403(err) === "permission")
+          return listingHidden({ ...shape, reason: "backend_refused" });
+        const reason = errorReason(err) || classify403(err);
+        throw new BackendError(`Microsoft Graph refused the permission listing of ${path} (${reason})`, err, { reason, path });
+      }
       this._handlePermissionError(err, path, null, null);
     }
-    const result = [];
-    for (const p of perms) {
-      const inherited = !!p.inheritedFrom;
-      if (!includeInherited && inherited)
-        continue;
-      result.push({
-        subject: this._permSubject(p),
-        role: this._graphRolesToAifs(p.roles),
-        permission_id: p.id || null,
-        // Finding 73: populated from Graph's `inheritedFrom` itemReference when Graph
-        // reports it. OneDrive/SharePoint often OMITS inheritedFrom (e.g. access via
-        // site membership on a new folder) — then this stays null and inheritance
-        // simply isn't visible from this API; null does NOT prove a direct grant.
-        inherited_from: inherited ? this._inheritedFromRef(p.inheritedFrom) : null,
-        granted_date: null
-        // Graph permission resource has no creation time
-      });
+    const entries = perms.map((p) => this._permEntry(p));
+    const returned = includeInherited ? entries : entries.filter((e) => e.inherited !== true);
+    if (!hasOwnerOrEditor(entries)) {
+      return listingHidden({ ...shape, reason: entries.length ? "incomplete_listing" : "not_editor", partialEntries: entries });
     }
-    return { permissions: result };
+    return listingVisible({ ...shape, entries: returned });
+  }
+  /** One version-2 permission entry for a Graph permission (part E §4.5 step 2). */
+  _permEntry(p) {
+    const inherited = !!p.inheritedFrom;
+    const roles = Array.isArray(p.roles) ? p.roles.map(String) : [];
+    return {
+      subject: this._permSubject(p),
+      subject_type: this._permSubjectType(p),
+      role: this._graphRolesToAifs(p.roles),
+      backend_role: roles.join(","),
+      backend_role_name: roles.map((r) => GRAPH_ROLE_NAMES[r.toLowerCase()] || r).join(", "),
+      permission_id: p.id || null,
+      // Graph often omits inheritedFrom (finding 73; e.g. access through site membership):
+      // absence doesn't prove a direct grant, so inherited is null, not false.
+      inherited: inherited ? true : null,
+      // Finding 73: populated from Graph's `inheritedFrom` itemReference when Graph reports it.
+      inherited_from: inherited ? this._inheritedFromRef(p.inheritedFrom) : null,
+      inherited_from_id: p.inheritedFrom?.id ?? null,
+      inherited_from_drive_id: p.inheritedFrom?.driveId ?? null,
+      inherited_via: inherited ? "folder" : null,
+      granted_date: null
+      // Graph permission resource has no creation time
+    };
+  }
+  /** user | group | site_group | link | anyone | unknown, for a Graph permission. */
+  _permSubjectType(p) {
+    const g = p.grantedToV2 || {};
+    if (g.user || g.siteUser)
+      return "user";
+    if (g.group)
+      return "group";
+    if (g.siteGroup)
+      return "site_group";
+    if (p.grantedTo?.user)
+      return "user";
+    if (p.link)
+      return p.link.scope === "anonymous" ? "anyone" : "link";
+    if (Array.isArray(p.grantedToIdentitiesV2) && p.grantedToIdentitiesV2.length)
+      return "user";
+    return "unknown";
   }
   /**
    * Permission-aware enumeration under a scope. Portable subset: scope (absolute
@@ -39165,7 +41087,7 @@ var OneDriveAdapter = class {
     const nameContains = query.nameContains || query.name_contains || null;
     const maxResults = Math.min(query.maxResults || query.max_results || 100, 1e3);
     await this._resolveAnchorDrive(scope);
-    const base = this._driveBaseFor(scope);
+    const base2 = this._driveBaseFor(scope);
     const norm = this._normalizePath(scope);
     const isRoot = !this._isAnchor(scope) && norm === "/";
     let scopeId = null;
@@ -39178,10 +41100,10 @@ var OneDriveAdapter = class {
     let firstUrl;
     if (nameContains) {
       const q = encodeURIComponent(String(nameContains));
-      const stem = isRoot ? `${base}/root` : `${base}/items/${scopeId}`;
+      const stem = isRoot ? `${base2}/root` : `${base2}/items/${scopeId}`;
       firstUrl = `${stem}/search(q='${q}')?${select}&$top=${maxResults}`;
     } else {
-      const stem = isRoot ? `${base}/root` : `${base}/items/${scopeId}`;
+      const stem = isRoot ? `${base2}/root` : `${base2}/items/${scopeId}`;
       firstUrl = `${stem}/children?${select}&$top=${maxResults}`;
     }
     let items, truncated = false;
@@ -39210,7 +41132,7 @@ var OneDriveAdapter = class {
         return null;
       let out = null;
       try {
-        const res = await this._graph(`${base}/items/${id}?$select=id,name,root,parentReference`);
+        const res = await this._graph(`${base2}/items/${id}?$select=id,name,root,parentReference`);
         const d = await res.json();
         if (d.root)
           out = isRoot ? "" : null;
@@ -39304,9 +41226,14 @@ var OneDriveAdapter = class {
     }
     switch (status) {
       case 401:
-        throw new NotAuthenticatedError("expired");
-      case 403:
-        throw new AccessDeniedError(path, role ? "share" : "access permissions on", graphDetail);
+        throw rejectedSignInError(null);
+      case 403: {
+        const kind = classify403(err);
+        if (kind === "permission")
+          throw new AccessDeniedError(path, role ? "share" : "access permissions on", graphDetail);
+        const reason = gErr.code || kind;
+        throw new BackendError(`Microsoft Graph permissions error (${graphDetail})`, err, { reason, path });
+      }
       case 404:
         throw new PathNotFoundError(path);
       default:
@@ -39369,7 +41296,13 @@ var OneDriveAdapter = class {
     throw new InvalidSubjectError(ref, "no matching user found in the tenant (checked UPN, mail, and proxy addresses)");
   }
   // ─── Large upload (session) ──────────────────────────────────────────
-  async _uploadLarge(addr, payload, etagForIfMatch) {
+  /**
+   * Upload over 4 MB through an upload session. The session is created with If-Match when
+   * given, but it commits with "replace" when the last chunk arrives, so (2.9.0, part E
+   * §4.2) opts.beforeLastChunk, when given, runs just before the last chunk: if it throws,
+   * the session is cancelled (DELETE uploadUrl) and nothing is committed.
+   */
+  async _uploadLarge(addr, payload, etagForIfMatch, opts = {}) {
     const headers = { "Content-Type": "application/json" };
     if (etagForIfMatch)
       headers["if-match"] = etagForIfMatch;
@@ -39385,6 +41318,17 @@ var OneDriveAdapter = class {
     while (start < total) {
       const end = Math.min(start + UPLOAD_CHUNK_BYTES, total);
       const chunk = payload.subarray(start, end);
+      if (end === total && typeof opts.beforeLastChunk === "function") {
+        try {
+          await opts.beforeLastChunk();
+        } catch (err) {
+          try {
+            await fetch(uploadUrl, { method: "DELETE" });
+          } catch {
+          }
+          throw err;
+        }
+      }
       const res = await fetch(uploadUrl, {
         method: "PUT",
         headers: {
@@ -39454,14 +41398,22 @@ var OneDriveAdapter = class {
         return;
       ownNotFound = true;
     }
+    const trace = this._trace || NO_TRACE;
     if (!ownNotFound) {
       this._anchorBase.set(id, "/me/drive");
+      if (trace.enabled)
+        trace(`anchor ${id}: found in your OneDrive`);
       return;
     }
     try {
       const r2 = await this._graph(`${configured}/items/${id}?$select=id`, { allowNotFound: true });
-      if (r2.status !== 404)
+      if (r2.status !== 404) {
         this._anchorBase.set(id, configured);
+        if (trace.enabled)
+          trace(`anchor ${id}: not in your OneDrive, pinned to the org library`);
+      } else if (trace.enabled) {
+        trace(`anchor ${id}: not in your OneDrive or the org library`);
+      }
     } catch {
     }
   }
@@ -39517,15 +41469,41 @@ var OneDriveAdapter = class {
     }
   }
   // ─── Graph plumbing ──────────────────────────────────────────────────
+  /**
+   * One Microsoft Graph request. 2.9.0:
+   *   - A 401 on a token that hasn't expired (a revoke or a password reset; continuous
+   *     access evaluation) renews once and repeats the request (part A §4.4, A3). A
+   *     rejected renewal throws the plain expired error; a busy or unreachable renewal
+   *     throws its own (transient) error; a second 401 falls through to the 401 error,
+   *     which _handleGraphError reports with the same plain message. noAuthRetry: true
+   *     skips it (exchangeCode, which runs with the library holding the credential lock).
+   *   - With AIFS_VERBOSE each request is traced: method, path and status, with timing
+   *     (part E §4.6). Never the token or the body.
+   */
   async _graph(urlOrPath, options = {}) {
-    const { method = "GET", headers = {}, body, allowNotFound = false } = options;
+    const { method = "GET", headers = {}, body, allowNotFound = false, noAuthRetry = false } = options;
     const url2 = urlOrPath.startsWith("https://") ? urlOrPath : `${GRAPH_ROOT}${urlOrPath}`;
-    const doFetch = () => fetch(url2, {
-      method,
-      headers: { Authorization: `Bearer ${this.tokens.access_token}`, ...headers },
-      body: body !== void 0 ? body : void 0
-    });
+    const trace = this._trace || NO_TRACE;
+    const label = trace.enabled ? `graph ${method} ${this._traceUrl(url2)}` : "";
+    const doFetch = () => {
+      const run = () => fetch(url2, {
+        method,
+        headers: { Authorization: `Bearer ${this.tokens.access_token}`, ...headers },
+        body: body !== void 0 ? body : void 0
+      });
+      if (!trace.enabled)
+        return run();
+      return trace.timed(label, async () => {
+        const r = await run();
+        trace.note(`-> ${r.status}`);
+        return r;
+      });
+    };
     let res = await doFetch();
+    if (res.status === 401 && !noAuthRetry && this.tokens?.refresh_token) {
+      await this._refreshToken();
+      res = await doFetch();
+    }
     if (allowNotFound && res.status === 404)
       return res;
     if (!res.ok) {
@@ -39598,11 +41576,11 @@ var OneDriveAdapter = class {
   _addr(path) {
     if (this._isAnchor(path)) {
       const { id, rel } = this._parseAnchor(path);
-      const base = this._driveBaseFor(path);
+      const base2 = this._driveBaseFor(path);
       if (!rel) {
-        return { meta: `${base}/items/${id}`, child: `${base}/items/${id}/children`, content: `${base}/items/${id}/content` };
+        return { meta: `${base2}/items/${id}`, child: `${base2}/items/${id}/children`, content: `${base2}/items/${id}/content` };
       }
-      const anchored2 = `${base}/items/${id}:/${rel}`;
+      const anchored2 = `${base2}/items/${id}:/${rel}`;
       return { meta: anchored2, child: `${anchored2}:/children`, content: `${anchored2}:/content` };
     }
     const db = this._driveBase();
@@ -39626,9 +41604,17 @@ var OneDriveAdapter = class {
   }
   async _resolveItemId(path) {
     await this._resolveAnchorDrive(path);
+    const trace = this._trace || NO_TRACE;
     const cached2 = this.pathCache.get(this._normalizePath(path));
-    if (cached2?.id)
+    if (cached2?.id) {
+      trace.hit();
+      if (trace.enabled)
+        trace(`resolve ${path}: cache hit -> ${cached2.id}`);
       return cached2.id;
+    }
+    trace.miss();
+    if (trace.enabled)
+      trace(`resolve ${path}: cache miss`);
     const meta3 = await this._statRaw(path);
     if (!meta3)
       return null;
@@ -39651,20 +41637,37 @@ var OneDriveAdapter = class {
     } else if (this._normalizePath(dirPath) === "/") {
       return;
     }
-    if (await this._statRaw(dirPath))
+    const trace = this._trace || NO_TRACE;
+    if (await this._statRaw(dirPath)) {
+      if (trace.enabled)
+        trace(`ensure ${dirPath}: exists`);
       return;
+    }
     const parent = this._parentPath(dirPath);
     await this._ensureDir(parent);
     const name = this._fileName(dirPath);
     try {
-      await this._graph(`${this._addr(parent).child}`, {
+      const res = await this._graph(`${this._addr(parent).child}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" })
       });
+      if (trace.enabled) {
+        let id = null;
+        try {
+          id = (await res.json())?.id ?? null;
+        } catch {
+        }
+        trace(`ensure ${dirPath}: created folder ${id ?? "(id not returned)"}`);
+      }
     } catch (err) {
-      if (err.status !== 409)
+      if (err instanceof AifsError)
         throw err;
+      if (err.status === 409)
+        return;
+      if (err.status === 403 && classify403(err) === "permission")
+        throw new CreateDeniedError(parent, dirPath);
+      this._handleGraphError(err, dirPath);
     }
   }
   // ─── Token management ────────────────────────────────────────────────
@@ -39680,36 +41683,142 @@ var OneDriveAdapter = class {
     }
   }
   async _refreshToken() {
-    const tenant = this.connection.tenant_id;
-    const tokenUrl = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`;
-    const body = new URLSearchParams({
-      client_id: this.connection.client_id,
-      grant_type: "refresh_token",
-      refresh_token: this.tokens.refresh_token,
-      scope: SCOPES
-    });
-    const res = await fetch(tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString()
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new NotAuthenticatedError(
-        `Token refresh failed: ${err.error_description || err.error || "unknown error"}`
-      );
-    }
-    const data = await res.json();
-    this.tokens = {
-      access_token: data.access_token,
-      refresh_token: data.refresh_token || this.tokens.refresh_token,
-      expires_at: Date.now() + data.expires_in * 1e3
+    const heldAccessToken = this.tokens ? this.tokens.access_token : void 0;
+    const fail = (reason, err) => {
+      if (reason === "expired")
+        return rejectedSignInError(err?.refresh_detail || err?.message || null);
+      const e = new NotAuthenticatedError(reason);
+      const detail = err?.message || String(err || "unknown error");
+      e.message = `Token refresh failed (${reason}): ${detail}`;
+      e.details.refresh_reason = reason;
+      e.details.refresh_detail = detail;
+      e.details.needs_auth = refreshNeedsAuth(reason);
+      return e;
     };
-    await this._writeCredential(this.tokens);
-  }
-  async _getUserEmail() {
     try {
-      const res = await this._graph("/me?$select=mail,userPrincipalName");
+      await this._withCredentialLock(async () => {
+        try {
+          const onDisk = JSON.parse(await readFile5(this.credentialPath, "utf-8"));
+          if (onDisk && onDisk.access_token)
+            this.tokens = onDisk;
+        } catch {
+        }
+        if (this.tokens && this.tokens.access_token && this.tokens.access_token !== heldAccessToken && this.tokens.expires_at && this.tokens.expires_at - 3e5 >= Date.now()) {
+          return;
+        }
+        if (!this.tokens || !this.tokens.refresh_token) {
+          const e = new NotAuthenticatedError("expired");
+          e.details.refresh_reason = "expired";
+          e.details.needs_auth = true;
+          throw e;
+        }
+        const tenant = this.connection.tenant_id;
+        const tokenUrl = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`;
+        const body = new URLSearchParams({
+          client_id: this.connection.client_id,
+          grant_type: "refresh_token",
+          refresh_token: this.tokens.refresh_token,
+          scope: SCOPES
+        });
+        let res;
+        try {
+          res = await fetch(tokenUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString()
+          });
+        } catch (err) {
+          throw fail(classifyRefreshError(err), err);
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          const reason = classifyTokenResponse({ status: res.status, body: err });
+          if (reason === "expired") {
+            throw rejectedSignInError(`Microsoft: ${err.error}${err.error_codes ? ` (AADSTS${err.error_codes[0]})` : ""}`);
+          }
+          throw fail(reason, {
+            message: err.error_description || err.error || res.statusText || "unknown error",
+            status: res.status
+          });
+        }
+        const data = await res.json();
+        this.tokens = {
+          access_token: data.access_token,
+          refresh_token: data.refresh_token || this.tokens.refresh_token,
+          expires_at: Date.now() + data.expires_in * 1e3
+        };
+        try {
+          await this._writeCredential(this.tokens);
+        } catch (err) {
+          throw fail("credential_write_failed", err);
+        }
+      });
+    } catch (err) {
+      if (err instanceof AifsError)
+        throw err;
+      throw fail(classifyRefreshError(err), err);
+    }
+  }
+  /** Run fn while holding the credential-store lock (bug c1a2). */
+  async _withCredentialLock(fn) {
+    const lockFile = `${this.credentialPath}.lock`;
+    await mkdir4(dirname5(lockFile), { recursive: true });
+    _installCredExitHandler();
+    const deadline = Date.now() + (this._credLockTimeoutMs || CRED_LOCK_TIMEOUT_MS);
+    let held = false;
+    while (!held) {
+      if (Date.now() > deadline)
+        throw new CredentialLockBusyError(lockFile);
+      const ticket = randomUUID();
+      const claim = JSON.stringify({ pid: process.pid, nonce: CRED_PROC_NONCE, ticket, ts: Date.now() });
+      try {
+        const fh = await open(lockFile, "wx");
+        await fh.writeFile(claim);
+        await fh.close();
+        held = true;
+        break;
+      } catch (e) {
+        if (e.code !== "EEXIST")
+          throw e;
+      }
+      let breakable;
+      try {
+        breakable = credLockIsBreakable(JSON.parse(await readFile5(lockFile, "utf-8")));
+      } catch {
+        try {
+          breakable = Date.now() - (await stat(lockFile)).mtimeMs > CRED_LOCK_STALE_MS;
+        } catch {
+          breakable = false;
+        }
+      }
+      if (breakable) {
+        try {
+          await writeFile4(lockFile, claim);
+          await new Promise((r) => setTimeout(r, CRED_LOCK_CONFIRM_MS));
+          const now = JSON.parse(await readFile5(lockFile, "utf-8"));
+          if (now && now.ticket === ticket) {
+            held = true;
+            break;
+          }
+        } catch {
+        }
+      }
+      await new Promise((r) => setTimeout(r, CRED_LOCK_POLL_MS + Math.floor(Math.random() * 50)));
+    }
+    _heldCredLocks.add(lockFile);
+    try {
+      return await fn();
+    } finally {
+      _heldCredLocks.delete(lockFile);
+      try {
+        await writeFile4(lockFile, _credReleaseMarker());
+      } catch {
+      }
+    }
+  }
+  async _getUserEmail({ noAuthRetry = false } = {}) {
+    try {
+      const res = await this._graph("/me?$select=mail,userPrincipalName", { noAuthRetry });
       const data = await res.json();
       return data.mail || data.userPrincipalName || "unknown";
     } catch {
@@ -39717,8 +41826,8 @@ var OneDriveAdapter = class {
     }
   }
   async _writeCredential(tokens) {
-    await mkdir3(dirname4(this.credentialPath), { recursive: true });
-    await writeFile3(this.credentialPath, JSON.stringify(tokens, null, 2), "utf-8");
+    await mkdir4(dirname5(this.credentialPath), { recursive: true });
+    await writeFile4(this.credentialPath, JSON.stringify(tokens, null, 2), "utf-8");
   }
   // ─── Path helpers (id-anchor aware) ──────────────────────────────────
   _normalizePath(path) {
@@ -39752,12 +41861,19 @@ var OneDriveAdapter = class {
     return norm.slice(norm.lastIndexOf("/") + 1);
   }
   _handleGraphError(err, path) {
+    if (err instanceof AifsError)
+      throw err;
     const status = err.status || err.response?.status;
     switch (status) {
       case 401:
-        throw new NotAuthenticatedError("expired");
-      case 403:
-        throw new AccessDeniedError(path);
+        throw rejectedSignInError(null);
+      case 403: {
+        const kind = classify403(err);
+        if (kind === "permission")
+          throw new AccessDeniedError(path);
+        const reason = errorReason(err) || kind;
+        throw new BackendError(`Microsoft Graph refused the request (${reason}): ${err.message}`, err, { reason, path });
+      }
       case 404:
         throw new FileNotFoundError(path);
       case 412:
@@ -39766,28 +41882,29 @@ var OneDriveAdapter = class {
         throw new BackendError(`Microsoft Graph API error (${status ?? "unknown"}): ${err.message}`, err);
     }
   }
+  /** A Graph URL for the verbose trace: no host, query string cut at 80 characters. */
+  _traceUrl(url2) {
+    let p = String(url2).replace(/^https:\/\/[^/]+/, "");
+    if (p.startsWith("/v1.0/"))
+      p = p.slice(5);
+    const q = p.indexOf("?");
+    if (q !== -1 && p.length - q > 80)
+      p = `${p.slice(0, q + 80)}...`;
+    return p;
+  }
+  /** Verbose trace (part E §4.6). The executor passes the library's createTrace(); default no-op. */
+  setTrace(trace) {
+    this._trace = trace && typeof trace === "function" ? trace : NO_TRACE;
+  }
 };
 
 // src/exec.mjs
-import { readFile as readFile5, writeFile as writeFile4, mkdir as mkdir4 } from "node:fs/promises";
-import { join as join4, dirname as dirname5 } from "node:path";
+import { readFile as readFile6 } from "node:fs/promises";
 var VERBOSE = process.env.AIFS_VERBOSE === "1" || process.argv.includes("--verbose");
-var DEBUG_FIELDS = /* @__PURE__ */ new Set(["debug", "raw_response", "_trace", "_timing"]);
-function stripDebugFields(value) {
-  if (VERBOSE || value === null || typeof value !== "object")
-    return value;
-  if (Array.isArray(value))
-    return value.map(stripDebugFields);
-  const out = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (DEBUG_FIELDS.has(k))
-      continue;
-    out[k] = stripDebugFields(v);
-  }
-  return out;
-}
 function normalizePathArgs(args) {
   if (!args || typeof args !== "object")
+    return args;
+  if (Array.isArray(args))
     return args;
   const out = { ...args };
   const fix = (p) => typeof p === "string" && !p.startsWith("id:") ? p.replace(/\\/g, "/") : p;
@@ -39801,37 +41918,10 @@ function normalizePathArgs(args) {
     out.paths = out.paths.map(fix);
   return out;
 }
-var PATH_CACHE_FILENAME = "path-cache.json";
-var PATH_CACHE_MAX_AGE_MS = 30 * 60 * 1e3;
-var PATH_CACHE_MAX_ENTRIES = 2e3;
-async function loadPathCache(credentialStore) {
-  const cachePath = join4(credentialStore, PATH_CACHE_FILENAME);
-  try {
-    const data = JSON.parse(await readFile5(cachePath, "utf-8"));
-    if (data.timestamp && Date.now() - data.timestamp > PATH_CACHE_MAX_AGE_MS)
-      return /* @__PURE__ */ new Map();
-    const map2 = new Map(Object.entries(data.entries || {}));
-    map2._createdAt = typeof data.timestamp === "number" ? data.timestamp : Date.now();
-    return map2;
-  } catch {
-    return /* @__PURE__ */ new Map();
-  }
-}
-async function savePathCache(credentialStore, pathCache, createdAt = Date.now()) {
-  const cachePath = join4(credentialStore, PATH_CACHE_FILENAME);
-  const entries = {};
-  let count = 0;
-  for (const [key, value] of pathCache) {
-    if (count >= PATH_CACHE_MAX_ENTRIES)
-      break;
-    entries[key] = value;
-    count++;
-  }
-  try {
-    await mkdir4(dirname5(cachePath), { recursive: true });
-    await writeFile4(cachePath, JSON.stringify({ timestamp: createdAt, entries }), "utf-8");
-  } catch {
-  }
+function pathCacheScope(connection) {
+  const site = connection?.site_id || "";
+  const drive = connection?.drive_id || "";
+  return site || drive ? `${site}|${drive}` : null;
 }
 function requireArgs(toolName, args, required2) {
   const missing = [];
@@ -39857,13 +41947,13 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
   switch (toolName) {
     case "aifs_read":
       requireArgs(toolName, args, [["path", "path"]]);
-      return adapter.read(args.path);
+      return adapter.read(args.path, { encoding: args.encoding });
     case "aifs_write": {
       requireArgs(toolName, args, [["path", "path"]]);
       let content = args.content;
       if (content === void 0 || content === null) {
         if (typeof args.content_file === "string" && args.content_file.length > 0) {
-          const payload = await readFile5(args.content_file);
+          const payload = await readFile6(args.content_file);
           content = args.encoding === "base64" ? payload.toString("base64") : payload.toString("utf-8");
         } else if (args.content_stdin === true) {
           const chunks = [];
@@ -39883,7 +41973,14 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
         writeOptions.ifRevision = args.if_revision;
       }
       const res = await adapter.write(args.path, content, writeOptions);
-      return { success: true, path: args.path, revision: res?.revision ?? null };
+      return {
+        success: true,
+        path: args.path,
+        revision: res?.revision ?? null,
+        ...res?.guard_check ? { guard_check: res.guard_check } : {},
+        ...res?.superseded_by ? { superseded_by: res.superseded_by } : {},
+        ...res?.duplicates ? { duplicates: res.duplicates } : {}
+      };
     }
     case "aifs_list": {
       requireArgs(toolName, args, [["path", "path"]]);
@@ -39906,48 +42003,24 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
       await adapter.copy(args.source, args.destination);
       return { success: true };
     }
-    case "aifs_auth_status": {
-      const status = await adapter.getAuthStatus();
-      let email3 = status?.user_identity && status.user_identity !== "unknown" ? status.user_identity : null;
-      if (email3 && ctx.credentialStore)
-        await writeIdentity(ctx.credentialStore, email3);
-      if (!email3 && ctx.credentialStore)
-        email3 = await readIdentity(ctx.credentialStore);
-      const b = bootstrapState({ configPath: process.env.AIFS_CONFIG_PATH, authenticated: !!status?.authenticated, email: email3 });
-      return {
-        ...status,
-        bootstrap: b.bootstrap,
-        ...b.member_hash !== void 0 ? { member_hash: b.member_hash } : {},
-        ...b.reason ? { bootstrap_reason: b.reason } : {},
-        // finding 108: the signed-in account isn't always the agent-index email
-        ...b.identity_match === false ? { identity_match: false, signed_in_hash: b.signed_in_hash } : {},
-        ...b.local_member_hashes ? { local_member_hashes: b.local_member_hashes } : {}
-      };
-    }
+    case "aifs_auth_status":
+      return authStatusResponse({
+        status: await adapter.getAuthStatus(),
+        credentialStore: ctx.credentialStore,
+        configPath: process.env.AIFS_CONFIG_PATH
+      });
     case "aifs_authenticate": {
       const action = args.action || (args.auth_code ? "complete" : "start");
       if (action === "start") {
-        if (!args.force && ctx.credentialStore) {
-          const pending = await readPendingAuth(ctx.credentialStore);
-          const verifier = pending && typeof adapter._readVerifier === "function" ? await adapter._readVerifier() : null;
-          if (pending && verifier?.code_verifier)
-            return reusedAuthResponse(pending);
-        }
-        if (args.force && typeof adapter._clearVerifier === "function")
-          await adapter._clearVerifier();
-        const started = await adapter.startAuth({ fresh: !!args.force });
-        if (ctx.credentialStore && started?.auth_url)
-          await writePendingAuth(ctx.credentialStore, started);
-        return started;
+        return startSignIn({
+          adapter,
+          credentialStore: ctx.credentialStore,
+          force: !!args.force,
+          listenerEntry: fileURLToPath(import.meta.url)
+        });
       }
       if (action === "complete") {
-        const done = await adapter.completeAuth(args.auth_code);
-        if (ctx.credentialStore) {
-          await clearPendingAuth(ctx.credentialStore);
-          if (done?.user_identity)
-            await writeIdentity(ctx.credentialStore, done.user_identity);
-        }
-        return done;
+        return completeSignIn({ adapter, credentialStore: ctx.credentialStore, auth_code: args.auth_code });
       }
       throw new AifsError(
         "INVALID_ARGS",
@@ -40002,7 +42075,7 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
         let content = e.content;
         if (content === void 0 || content === null) {
           if (typeof e.content_file === "string" && e.content_file.length > 0) {
-            const payload = await readFile5(e.content_file);
+            const payload = await readFile6(e.content_file);
             content = e.encoding === "base64" ? payload.toString("base64") : payload.toString("utf-8");
           } else {
             throw new AifsError("INVALID_ARGS", `${toolName}: entries[${i}] ('${e.path}') has neither 'content' nor 'content_file'`, { tool: toolName, index: i });
@@ -40026,7 +42099,30 @@ async function routeToolCall(adapter, toolName, args, ctx = {}) {
       throw new AifsError("UNKNOWN_TOOL", `Unknown tool: ${toolName}`, { tool: toolName });
   }
 }
+async function listenerMain() {
+  initEnvironment();
+  let config2;
+  try {
+    config2 = await loadConfig();
+  } catch {
+    process.exit(1);
+  }
+  if (config2.backend !== "onedrive")
+    process.exit(1);
+  const adapter = new OneDriveAdapter();
+  try {
+    await adapter.initialize(config2.connection, config2.auth.credentialStore);
+  } catch {
+    process.exit(1);
+  }
+  await runAuthListener({ adapter, credentialStore: config2.auth.credentialStore });
+  process.exit(0);
+}
 async function main() {
+  if (process.argv[2] === LISTENER_FLAG) {
+    await listenerMain();
+    return;
+  }
   const args = process.argv.slice(2);
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
     console.log(JSON.stringify({
@@ -40052,9 +42148,10 @@ async function main() {
         "aifs_stat_batch"
       ],
       // Argument signatures, kept in step with routeToolCall above.
-      // "?" = optional. An unknown argument is ignored, with a warning on stderr.
+      // "?" = optional. An argument the tool doesn't take is refused with INVALID_ARGS,
+      // naming it and the arguments the tool takes.
       arguments: {
-        aifs_read: "{path}",
+        aifs_read: '{path, encoding?: "base64"}',
         aifs_write: "{path, content | content_file | content_stdin, encoding?, if_revision?}",
         aifs_list: "{path, recursive?}",
         aifs_exists: "{path}",
@@ -40065,7 +42162,7 @@ async function main() {
         aifs_authenticate: '{action?: "start"|"complete", auth_code?, force?}',
         aifs_resolve_site: "{site_url}",
         aifs_resolve_identity: "{ref} (aliases: email, subject, identity, upn, user, member, recipient)",
-        aifs_share: "{path, subject, role}",
+        aifs_share: "{path, subject, role} (inherit is accepted and ignored on OneDrive)",
         aifs_unshare: "{path, subject}",
         aifs_get_permissions: "{path, include_inherited?}",
         aifs_search: '{scope, name_contains?, type?: "file"|"folder"|"any", max_results?}',
@@ -40074,13 +42171,17 @@ async function main() {
         aifs_stat_batch: "{paths: [...]}"
       },
       notes: [
-        "aifs_write: give exactly one of content, content_file, content_stdin. Inline content is bounded by the OS argument limit (~128 KiB); content_file and content_stdin have no size limit. If more than one is given, content wins, then content_file, then content_stdin.",
-        'encoding "base64": a content_file/content_stdin payload is taken as raw bytes (use for binary files; otherwise it is read as UTF-8). An inline content string must itself be base64.',
-        "if_revision: revision from aifs_stat; the write fails with REVISION_CONFLICT if the file has changed since.",
+        "An argument a tool doesn't take is refused (INVALID_ARGS), naming it and the arguments the tool takes (with a suggestion when one fits). Fix the name and retry.",
+        "aifs_write: give exactly one of content, content_file, content_stdin. Inline content is bounded by the OS argument limit (~128 KiB); content_file and content_stdin have no size limit. If more than one is given, content wins, then content_file, then content_stdin (a warning on stderr names the ignored ones).",
+        `encoding "base64" on aifs_write: a content_file / content_stdin payload is the raw bytes themselves; the executor encodes them. Don't put base64 text in the file (it would be stored as that text). An inline content string must itself be base64.`,
+        'aifs_read encoding "base64": always returns base64: followed by the base64 of the bytes, printed as is (not JSON); without it, text files come back as text and binary files in the base64: form.',
+        `if_revision: revision (cTag) from aifs_stat; the write fails with REVISION_CONFLICT if the file has changed since, or has been deleted (reason file_missing). On OneDrive the guarded write is one conditional request (If-Match); for files over 4 MB the tag is checked again just before the upload completes (reason changed_during_upload) and the version history is checked after it: a version that landed in between is put back and the write reports REVISION_CONFLICT (stage after_write, restored true/false/"uncertain"). Retries after a failed size or end-marker check carry the tag of this call's own upload and never overwrite another save. superseded_by on a successful write: your save landed and someone saved after you. guard_check "unconfirmed": the after-check couldn't read the version history.`,
+        "aifs_get_permissions returns listing_version 2: visible false means you can't see the item's sharing (not that nobody has access); entries carry subject_type, backend_role, inherited (true or null), inherited_from_id, inherited_from_drive_id.",
         "Paths: absolute paths address the org SharePoint library; id:{item_id} is your own OneDrive (retried once on the site library if not found); id:{drive_id}:{item_id} is that drive. aifs_search scope takes a path or an id: anchor.",
         "Org locations are addressed by plain path: /org-config.json, /members-registry.json, /shared/..., /{collection}/... The executor finds them from org-config on the org site drive (2.8.0). Drive-qualified id:{drive_id}:{item_id} addresses still work and pass through unchanged.",
-        'aifs_authenticate {action?: "start"|"complete", auth_code?, force?}: start returns the sign-in already in progress (under 10 minutes old) instead of a new link; pass force:true to start over.',
-        "aifs_auth_status also returns bootstrap: ready | needs_auth | needs_setup, from local files only. needs_setup means no member workspace on this install; when the signed-in account (e.g. a Microsoft UPN) is not the agent-index email, identity_match is false and member_hash is the only local workspace (null if there are several: resolve from the member's agent-index email)."
+        `aifs_authenticate {action?: "start"|"complete", auth_code?, force?}: start: in Cowork, returns a link and expects the whole redirected address back; elsewhere, also starts a sign-in listener on this computer (status awaiting_callback) so nothing needs pasting. A second start within 10 minutes returns the same link; force:true starts over. complete: auth_code must be the whole address from the browser's address bar (it carries code and state); a bare code is refused. With no auth_code it waits up to 20 s for the listener.`,
+        "aifs_auth_status also returns bootstrap: ready | needs_auth | needs_setup, from local files only, plus auth_reason (a busy or unreachable sign-in: credential_lock_busy, network_error, tls_or_proxy_error, credential_write_failed; not a reason to sign in again) and saved_identity (the saved email when not signed in). needs_setup means no member workspace on this install; when the signed-in account (e.g. a Microsoft UPN) is not the agent-index email, identity_match is false and member_hash is the only local workspace (null if there are several: resolve from the member's agent-index email).",
+        "AIFS_VERBOSE=1 prints each path-resolution step (cache hit or miss, org-map prefix, anchor drive, Graph calls) with timings on stderr."
       ]
     }, null, 2));
     process.exit(0);
@@ -40095,14 +42196,31 @@ async function main() {
       process.exit(1);
     }
   }
-  toolArgs = normalizePathArgs(toolArgs);
-  try {
-    for (const w of argWarnings(toolName, toolArgs)) {
+  const chk = checkArgs(toolName, toolArgs, {
+    toolArgs: TOOL_ARGS,
+    batchEntryArgs: WRITE_BATCH_ENTRY_ARGS,
+    warnOnly: WARN_ONLY_ARGS,
+    nextRelease: NEXT_RELEASE
+  });
+  for (const w of chk.warnings || []) {
+    try {
       process.stderr.write(`aifs-exec: warning: ${w}
 `);
+    } catch {
     }
-  } catch {
   }
+  if (chk.skipped) {
+    try {
+      process.stderr.write(`aifs-exec: warning: argument check skipped (${chk.skipped})
+`);
+    } catch {
+    }
+  }
+  if (chk.error) {
+    console.log(JSON.stringify({ error: chk.error.code, message: chk.error.message, ...chk.error.details }, null, 2));
+    process.exit(1);
+  }
+  toolArgs = normalizePathArgs(toolArgs);
   initEnvironment();
   let config2;
   try {
@@ -40122,13 +42240,11 @@ async function main() {
     console.log(JSON.stringify({ error: "INIT_ERROR", message: `Adapter initialization failed: ${err.message}` }));
     process.exit(1);
   }
+  const trace = createTrace({ enabled: VERBOSE });
+  adapter.setTrace(trace);
   const credentialStore = config2.auth.credentialStore;
-  const cachedPaths = await loadPathCache(credentialStore);
-  const cacheCreatedAt = cachedPaths._createdAt || Date.now();
-  for (const [path, entry] of cachedPaths) {
-    if (!adapter.pathCache.has(path))
-      adapter.pathCache.set(path, entry);
-  }
+  const cacheScope = pathCacheScope(config2.connection);
+  adapter.pathCache = await loadPathCache(credentialStore, { scope: cacheScope });
   const warn = (m) => {
     try {
       process.stderr.write(m + "\n");
@@ -40154,6 +42270,12 @@ async function main() {
             orgMap = r.map;
           if (VERBOSE && r.rebuilt && orgMap)
             warn(`aifs: org map: rebuilt for /${seg} (org-config changed)${r.persist === false ? ", not saved" : " and saved"} (${Object.keys(orgMap.prefixes || {}).length} prefixes)`);
+        }
+        if (VERBOSE) {
+          for (const p of pathArgs(toolName, toolArgs)) {
+            const m = matchOrgPrefix(orgMap, p);
+            trace(m ? `org map: ${p} -> prefix ${m.prefix} (id ${m.entry?.id ?? "unknown"})` : `org map: ${p} -> no org prefix`);
+          }
         }
         toolArgs = canonicalizeArgs(orgMap, toolName, toolArgs);
         adapter.seedOrgPrefixes(orgMap.prefixes);
@@ -40187,7 +42309,7 @@ async function main() {
       adapter.seedOrgPrefixes(orgMap.prefixes);
       result = await routeToolCall(adapter, toolName, toolArgs, { credentialStore });
     }
-    const stripped = typeof result === "string" ? result : stripDebugFields(result);
+    const stripped = typeof result === "string" ? result : stripDebugFields(result, { verbose: VERBOSE });
     if (typeof stripped === "string") {
       process.stdout.write(stripped);
     } else {
@@ -40196,15 +42318,18 @@ async function main() {
   } catch (err) {
     exitCode = 1;
     if (err instanceof AifsError) {
-      const resp = stripDebugFields(err.toResponse());
+      const resp = stripDebugFields(err.toResponse(), { verbose: VERBOSE });
       if (orgMapReason && resp && typeof resp === "object")
         resp.org_map = orgMapReason;
       console.log(JSON.stringify(resp, null, 2));
     } else {
-      console.log(JSON.stringify({ error: "BACKEND_ERROR", message: err.message }));
+      const attempted = toolArgs?.path ?? toolArgs?.source ?? toolArgs?.scope;
+      console.log(JSON.stringify(responseForUnknownError(err, typeof attempted === "string" ? attempted : void 0)));
     }
   } finally {
-    await savePathCache(credentialStore, adapter.pathCache, cacheCreatedAt);
+    await savePathCache(credentialStore, adapter.pathCache, { scope: cacheScope });
+    if (VERBOSE)
+      trace.summary(toolName);
   }
   if (exitCode)
     process.exit(exitCode);
